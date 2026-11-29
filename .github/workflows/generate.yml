@@ -22,7 +22,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python pipeline/write_story.py script.json
       - name: Render video
-        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=3 pipeline/make_video.sh script.json out.mp4
+        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=3 bash pipeline/make_video.sh script.json out.mp4
       - name: Upload private draft + ask on Telegram
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
