@@ -6,7 +6,7 @@ permissions: {contents: write}
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +22,15 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python pipeline/write_story.py script.json
       - name: Render video
-        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=3 bash pipeline/make_video.sh script.json out.mp4
+        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=4 bash pipeline/make_video.sh script.json out.mp4
+      - name: Keep a copy of the video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: out.mp4
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Upload private draft + ask on Telegram
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
