@@ -49,6 +49,7 @@ SETS = {"square", "class", "bed", "street", "tower"}
 CAMS = {"wide", "high", "side", "cuA", "cuB", "pushA", "pushB", "medA", "medB", "lowA", "lowB", "sideA", "sideB", "up"}
 EXPRESSIONS = {"neutral", "smile", "grin", "nervous", "worry", "sad", "shock", "smug", "angry", "determined", "stiff", "deadpan", "soft", "stare"}
 POSES = {"idle", "talk", "walk", "sit", "sit_talk", "shrug", "point", "up", "arms_out", "cover", "cross", "wipe", "wave", "hold", "palm", "think", "lie", "bedsit", "run"}
+SFX_TYPES = {"drop", "cloudpop", "umb_open", "umb_close", "chime", "whoosh", "scratch", "heartbeat", "thunder", "boom", "riser"}
 
 def validate(s):
     if not isinstance(s, dict):
@@ -63,10 +64,24 @@ def validate(s):
         text = b.get("text")
         if not isinstance(text, str) or not text.strip() or len(text) >= 140:
             raise ValueError("beat %d needs non-empty text shorter than 140 characters" % i)
-        if b.get("sfx") is None:
-            b["sfx"] = []
-        elif not isinstance(b["sfx"], list):
-            raise ValueError("beat %d 'sfx' must be an array or null" % i)
+
+        # Normalize every SFX entry to the exact [offset, kind] shape.
+        normalized_sfx = []
+        raw_sfx = b.get("sfx")
+        if raw_sfx is not None:
+            if not isinstance(raw_sfx, list):
+                raise ValueError("beat %d 'sfx' must be an array or null" % i)
+            for j, effect in enumerate(raw_sfx):
+                if not isinstance(effect, (list, tuple)) or len(effect) != 2:
+                    raise ValueError("beat %d sfx entry %d must be [offset, kind]" % (i, j))
+                offset, kind = effect
+                if not isinstance(offset, (int, float)) or isinstance(offset, bool):
+                    raise ValueError("beat %d sfx entry %d has invalid offset" % (i, j))
+                if kind not in SFX_TYPES:
+                    raise ValueError("beat %d sfx entry %d has unsupported kind %r" % (i, j, kind))
+                normalized_sfx.append([float(offset), kind])
+        b["sfx"] = normalized_sfx
+
         b["set"] = b.get("set", "square") if b.get("set", "square") in SETS else "square"
         b["cam"] = b.get("cam", "wide") if b.get("cam", "wide") in CAMS else "wide"
         b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
