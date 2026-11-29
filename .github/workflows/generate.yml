@@ -28,19 +28,19 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: video
-          path: out.mp4
+          path: |
+            out.mp4
+            script.json
           retention-days: 3
           if-no-files-found: ignore
-      - name: Upload private draft + ask on Telegram
+      - name: Send video to Telegram
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-        run: python pipeline/draft_and_notify.py script.json out.mp4
+        run: |
+          ffmpeg -v error -y -i out.mp4 -c:v libx264 -b:v 2500k -preset veryfast -c:a aac -b:a 128k -movflags +faststart tg.mp4
+          CAP=$(jq -r '.title + "\n\n" + .description + "\n\n#shorts"' script.json | cut -c1-1000)
+          curl -s -F chat_id="$TG_CHAT_ID" -F caption="$CAP" -F document=@tg.mp4 "https://api.telegram.org/bot$TG_TOKEN/sendDocument"
       - name: Save state
         run: |
           git config user.name bot
