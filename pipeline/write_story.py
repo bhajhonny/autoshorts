@@ -47,6 +47,8 @@ def gem_call(model, prompt):
 
 SETS = {"square", "class", "bed", "street", "tower"}
 CAMS = {"wide", "high", "side", "cuA", "cuB", "pushA", "pushB", "medA", "medB", "lowA", "lowB", "sideA", "sideB", "up"}
+EXPRESSIONS = {"neutral", "smile", "grin", "nervous", "worry", "sad", "shock", "smug", "angry", "determined", "stiff", "deadpan", "soft", "stare"}
+POSES = {"idle", "talk", "walk", "sit", "sit_talk", "shrug", "point", "up", "arms_out", "cover", "cross", "wipe", "wave", "hold", "palm", "think", "lie", "bedsit", "run"}
 
 def validate(s):
     if not isinstance(s, dict):
@@ -61,7 +63,6 @@ def validate(s):
         text = b.get("text")
         if not isinstance(text, str) or not text.strip() or len(text) >= 140:
             raise ValueError("beat %d needs non-empty text shorter than 140 characters" % i)
-        # Models may emit null for optional arrays; downstream code expects an iterable.
         if b.get("sfx") is None:
             b["sfx"] = []
         elif not isinstance(b["sfx"], list):
@@ -69,6 +70,14 @@ def validate(s):
         b["set"] = b.get("set", "square") if b.get("set", "square") in SETS else "square"
         b["cam"] = b.get("cam", "wide") if b.get("cam", "wide") in CAMS else "wide"
         b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
+        # Keep generated animation values within the engine's supported enums.
+        for actor in ("A", "B"):
+            state = b.get(actor)
+            if isinstance(state, dict):
+                if state.get("e") not in EXPRESSIONS:
+                    state["e"] = "neutral"
+                if state.get("pose") not in POSES:
+                    state["pose"] = "idle"
     return s
 
 def main(out="script.json", past="state/past_titles.json"):
