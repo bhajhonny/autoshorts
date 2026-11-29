@@ -34,7 +34,7 @@ def gem_model():
 if GROQ:
     MODEL = os.environ.get("MODEL") or groq_model()
     def call(prompt):
-        d = http("https://api.groq.com/openai/v1/chat/completions", {"model": MODEL, "temperature": 1.0, "max_tokens": 8000,
+        d = http("https://api.groq.com/openai/v1/chat/completions", {"model": MODEL, "temperature": 1.0, "max_tokens": 4096,
                  "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": "You output only valid JSON."}, {"role": "user", "content": prompt}]},
                  {"Authorization": "Bearer " + GROQ, "Content-Type": "application/json"})
         return json.loads(d["choices"][0]["message"]["content"])
