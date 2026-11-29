@@ -1,0 +1,36 @@
+name: generate-video
+on:
+  schedule: [{cron: "0 4 * * *"}, {cron: "0 12 * * *"}]   # 09:30 and 17:30 IST
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "20"}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install kokoro-onnx soundfile numpy requests google-api-python-client google-auth
+      - run: cd engine && npm install && npx playwright install --with-deps chromium
+      - name: Write story
+        env: {GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"}
+        run: python pipeline/write_story.py script.json
+      - name: Render video
+        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=3 pipeline/make_video.sh script.json out.mp4
+      - name: Upload private draft + ask on Telegram
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: python pipeline/draft_and_notify.py script.json out.mp4
+      - name: Save state
+        run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add state; git commit -m "state" || true; git push || true
