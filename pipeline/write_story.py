@@ -49,9 +49,23 @@ SETS = {"square", "class", "bed", "street", "tower"}
 CAMS = {"wide", "high", "side", "cuA", "cuB", "pushA", "pushB", "medA", "medB", "lowA", "lowB", "sideA", "sideB", "up"}
 
 def validate(s):
-    assert 30 <= len(s["beats"]) <= 70, "need 30-70 beats, got %d" % len(s["beats"])
-    for b in s["beats"]:
-        assert b["text"].strip() and len(b["text"]) < 140
+    if not isinstance(s, dict):
+        raise ValueError("story output must be a JSON object")
+    beats = s.get("beats")
+    if not isinstance(beats, list):
+        raise ValueError("'beats' must be a JSON array")
+    assert 30 <= len(beats) <= 70, "need 30-70 beats, got %d" % len(beats)
+    for i, b in enumerate(beats):
+        if not isinstance(b, dict):
+            raise ValueError("beat %d must be a JSON object" % i)
+        text = b.get("text")
+        if not isinstance(text, str) or not text.strip() or len(text) >= 140:
+            raise ValueError("beat %d needs non-empty text shorter than 140 characters" % i)
+        # Models may emit null for optional arrays; downstream code expects an iterable.
+        if b.get("sfx") is None:
+            b["sfx"] = []
+        elif not isinstance(b["sfx"], list):
+            raise ValueError("beat %d 'sfx' must be an array or null" % i)
         b["set"] = b.get("set", "square") if b.get("set", "square") in SETS else "square"
         b["cam"] = b.get("cam", "wide") if b.get("cam", "wide") in CAMS else "wide"
         b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
