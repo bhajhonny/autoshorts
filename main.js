@@ -1,6 +1,8 @@
 import {THREE,rb,bx,cyl,mat,mesh,sph,clamp,ease,backOut,lerp,mulberry} from './lib.js';
 import {makeAvatar,applyAvatar} from './avatar.js';
 import {buildSets} from './sets.js';
+import {addSets} from './sets2.js';
+import {makeFx} from './fx.js';
 import {SPEC as SPEC0} from './beats.js';
 import {buildSpec} from './gen.js';
 
@@ -18,7 +20,7 @@ document.getElementById('wrap').prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfeeff,60,220);
 const camera=new THREE.PerspectiveCamera(50,W/H,0.1,500);
 
-const S=buildSets(scene);
+const S=buildSets(scene);addSets(S,scene);const fxUpdate=makeFx(scene);
 // ---------- named actors ----------
 const ACT={
   kai:AV(CH.A,{hair:'spiky',hc:0x14121c,torso:0x1f3d8f,tie:0xc0202a}),
@@ -80,7 +82,7 @@ const tmpV=new THREE.Vector3(),headV=new THREE.Vector3();
 const L2W=(set,x,y,z)=>new THREE.Vector3(x+set.x,y,z);
 function actorWorld(set,st){return L2W(set,st.p[0],st.y||0,st.p[1])}
 let lastSet=null;
-const SETMOOD={square:'day',class:'class',bed:'night',street:'rainnight',tower:'dusk'};
+const SETMOOD={square:'day',class:'class',bed:'night',street:'rainnight',tower:'dusk',forest:'day',rooftop:'night',beach:'day'};
 
 window.renderAt=function(t){
   let bi=BEATS.findIndex(b=>t>=b.t0&&t<b.t1);if(bi<0)bi=t<BEATS[0].t0?0:BEATS.length-1;
@@ -150,6 +152,7 @@ window.renderAt=function(t){
   camera.position.set(p[0]+set.x+(sp.shake?Math.sin(t*47)*sp.shake:0),p[1]+(sp.shake?Math.sin(t*53)*sp.shake:0),p[2]);
   camera.lookAt(l[0]+set.x,l[1],l[2]);camera.rotation.z+=0.006*Math.sin(t*2.7);
   camera.fov=(cs.fov||48)*(cs.fov2?1:1);if(cs.fov2)camera.fov=lerp(cs.fov,cs.fov2,ease(cu));camera.updateProjectionMatrix();
+  fxUpdate(tb,sp,A,set,camera,actorWorld);
   // ---- mood
   const md=MOOD[sp.mood||SETMOOD[sp.set]];
   const fl=(sp.flash||[]).reduce((m,o)=>Math.max(m,tb>=o?Math.exp(-(tb-o)/0.1):0),0);

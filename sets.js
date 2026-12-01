@@ -33,8 +33,8 @@ function castle(){
   for(const x of[-17,17]){g.add(mesh(bx(0.2,6,0.2),mat(0x5a3a28),x,42,0));g.add(mesh(bx(3.4,2.2,0.12),mat(0xffffff),x+1.8,44,0))}
   return g;
 }
-function lamp(){const g=new THREE.Group();g.add(mesh(cyl(0.18,0.25,7,8),mat(0x2a2a30,{r:0.4}),0,3.5,0,true));g.add(mesh(rb(0.9,1.2,0.9,0.2),mat(0xffe9a0,{e:0xffc060,ei:1.2}),0,7.5,0));g.add(mesh(new THREE.ConeGeometry(0.8,0.7,4),mat(0x2a2a30),0,8.4,0));return g}
-function tree(rnd){const g=new THREE.Group();const hh=3+rnd()*2;g.add(mesh(rb(0.9,hh,0.9,0.25),mat(0x8a5a35,{r:0.8}),0,hh/2,0,true));
+export function lamp(){const g=new THREE.Group();g.add(mesh(cyl(0.18,0.25,7,8),mat(0x2a2a30,{r:0.4}),0,3.5,0,true));g.add(mesh(rb(0.9,1.2,0.9,0.2),mat(0xffe9a0,{e:0xffc060,ei:1.2}),0,7.5,0));g.add(mesh(new THREE.ConeGeometry(0.8,0.7,4),mat(0x2a2a30),0,8.4,0));return g}
+export function tree(rnd){const g=new THREE.Group();const hh=3+rnd()*2;g.add(mesh(rb(0.9,hh,0.9,0.25),mat(0x8a5a35,{r:0.8}),0,hh/2,0,true));
   const m=mat([0x3ecf5a,0x55e06b,0x2fbf68,0x7be35a,0xffd94d][Math.floor(rnd()*5)],{r:0.7});const s=2.2+rnd()*1.4;
   g.add(mesh(rb(s*1.6,s*1.2,s*1.6,0.55),m,0,hh+s*0.4,0,true));g.add(mesh(rb(s*1.1,s,s*1.1,0.4),m,0,hh+s*1.2,0,true));return g}
 
