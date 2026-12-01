@@ -4,6 +4,8 @@ set GROQ_API_KEY=
 set GEMINI_API_KEY=
 REM Video language: en = English, hi = Hindi
 set LANGUAGE=hi
+REM To use YOUR OWN script, write it in my_script.txt and remove REM from the next line:
+REM set MY_SCRIPT=my_script.txt
 REM ================================================================================================================
 cd /d "%~dp0"
 py -3.12 pipeline\make_local.py %1
