@@ -90,11 +90,12 @@ def cards(used):
     r = random.Random(); rule, kind = r.choice(RULES)
     sets = r.sample(SETS, 3)
     c = {"genre": r.choice(GENRES), "world_rule": rule, "suggested_effect_kind": kind, "locations_to_use": sets,
-         "twist": r.choice(TWISTS), "tone": r.choice(TONES), "narrator_name": r.choice(NAMES_HI_A if LANGUAGE == "hi" else NAMES_A), "second_character_name": r.choice(NAMES_HI_B if LANGUAGE == "hi" else NAMES_B)}
+         "twist": r.choice(TWISTS), "tone": r.choice(TONES), "narrator_name": ("गोलू भैया" if LANGUAGE == "hi" else "Golu Bhaiyaa"), "second_character_name": r.choice(NAMES_HI_B if LANGUAGE == "hi" else NAMES_B)}
     return c
 
 def validate(s):
     bs = s["beats"]
+    s.setdefault("characters", {})["A"] = {"style": "golu"}
     assert 3 <= len(bs) <= 40, "bad beat count %d" % len(bs)
     for b in bs:
         assert b["text"].strip() and len(b["text"]) < 150
@@ -110,7 +111,7 @@ def validate(s):
         other = [x for x in SETS if x != bs[0]["set"]][0]; n = len(bs)
         for i, b in enumerate(bs):
             if i >= n // 2: b["set"] = other
-    order = ["wide", "medA", "cuA", "pushA", "lowA", "side", "cuB", "medB", "high"]
+    order = ["wide", "two", "medA", "twoB", "pushA", "side", "medB", "high"]
     for i in range(2, len(bs)):
         if bs[i]["cam"] == bs[i - 1]["cam"] == bs[i - 2]["cam"]:
             bs[i]["cam"] = order[i % len(order)]
@@ -171,7 +172,7 @@ def write_short(call, model, base, c):
     for attempt in range(3):
         try:
             p = base + "\n\nCREATIVE CARDS FOR THIS STORY (you must use them):\n" + json.dumps(c) + \
-                "\n\nWrite the COMPLETE story now as ONE JSON object (title, description, tags, characters, beats). EXACTLY 12-16 beats and at most 120 spoken words in total, so the video is 45-50 seconds. Output only JSON." + \
+                "\n\nThe narrator and hero is ALWAYS \"Golu Bhaiyaa\" (a cheerful, brave, slightly clumsy desi big-brother figure with a big mustache, loved by everyone). Other characters call him that name in dialogue at least twice. Write the COMPLETE story now as ONE JSON object (title, description, tags, characters, beats). EXACTLY 12-16 beats and at most 120 spoken words in total, so the video is 45-50 seconds. Output only JSON." + \
                 (("\nFix this problem from your last attempt: " + err) if err else "")
             out = call(model, p)
             assert out.get("title") and out.get("characters") and out.get("beats"), "missing title/characters/beats"
