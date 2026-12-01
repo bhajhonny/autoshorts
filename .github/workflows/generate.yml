@@ -1,19 +1,29 @@
 name: generate-video
 on:
-  schedule: [{cron: "0 4 * * *"}, {cron: "0 12 * * *"}]
+  schedule:
+    - cron: "0 4 * * *"    # 09:30 IST -> English
+    - cron: "0 12 * * *"   # 17:30 IST -> Hindi
   workflow_dispatch:
+    inputs:
+      language:
+        description: "Video language (en or hi)"
+        default: "en"
+        type: choice
+        options: [en, hi]
 permissions: {contents: write}
 jobs:
   make:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      LANGUAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.language || (github.event.schedule == '0 12 * * *' && 'hi' || 'en') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - uses: actions/setup-node@v4
         with: {node-version: "20"}
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
       - run: pip install kokoro-onnx soundfile numpy requests google-api-python-client google-auth
       - run: cd engine && npm install && npx playwright install --with-deps chromium
       - name: Write story
@@ -23,28 +33,23 @@ jobs:
         run: python pipeline/write_story.py script.json
       - name: Render video
         run: NODE_PATH=$PWD/engine/node_modules PARALLEL=4 bash pipeline/make_video.sh script.json out.mp4
-      - name: Keep a copy of the video
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
           name: video
           path: |
             out.mp4
             script.json
           retention-days: 3
-          if-no-files-found: ignore
       - name: Send video to Telegram
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: |
-          ffmpeg -v error -y -i out.mp4 -c:v libx264 -b:v 2500k -preset veryfast -c:a aac -b:a 128k -movflags +faststart tg.mp4
-          CAP=$(jq -r '.title + "\n\n" + .description + "\n\n#shorts"' script.json | cut -c1-1000)
-          curl -s -F chat_id="$TG_CHAT_ID" -F caption="$CAP" -F document=@tg.mp4 "https://api.telegram.org/bot$TG_TOKEN/sendDocument"
+          ffmpeg -y -i out.mp4 -c:v libx264 -b:v 2500k -preset veryfast -c:a copy tg.mp4
+          CAP=$(jq -r '"\(.title // "video")\n\n\(.description // "")"' script.json | head -c 900)
+          curl -s -F chat_id="$TG_CHAT_ID" -F document=@tg.mp4 --form-string caption="$CAP" "https://api.telegram.org/bot$TG_TOKEN/sendDocument"
       - name: Save state
         run: |
-          git config user.name bot
-          git config user.email bot@users.noreply.github.com
-          git add state
-          git commit -m "state" || true
-          git push || true
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add state 2>/dev/null; git commit -m "state" || true; git push || true
