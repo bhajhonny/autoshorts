@@ -17,13 +17,15 @@ renderer.setPixelRatio(DPR);renderer.setSize(W,H);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 document.getElementById('wrap').prepend(renderer.domElement);
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfeeff,60,220);
 const camera=new THREE.PerspectiveCamera(50,W/H,0.1,500);
+{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.45;}
 
 const S=buildSets(scene);addSets(S,scene);const fxUpdate=makeFx(scene);
 // ---------- named actors ----------
 const ACT={
-  kai:AV(CH.A,{hair:'spiky',hc:0x14121c,torso:0x1f3d8f,tie:0xc0202a}),
+  kai:makeAvatar({style:'golu',hair:'none',hc:0x15121a,torso:0xf3ead6,legs:0xf3ead6,tie:null,skin:0xd9a074,shoes:0x6a3f22}),
   mom:AV(CH.B,{hair:'long',hc:0x6a4026,torso:0x3f8f5a,tie:null,legs:0x5a4a3a}),
   teacher:makeAvatar({hair:'bun',hc:0xc4c8d0,robe:0x5a2d82,trim:0xffd23f,glasses:true,tie:null,skin:0xf4d0b0}),
   liar:makeAvatar({hair:'tuft',hc:0xb8441a,torso:0xa83030,tie:null,legs:0x3a3a4a,umb:0x2f6fd8,scale:1.08}),

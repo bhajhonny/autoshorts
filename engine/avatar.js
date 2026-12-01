@@ -1,5 +1,59 @@
 import {THREE,rb,bx,cyl,mat,mesh,sph,BLACK,WHITE,clamp,lerp,ease} from './lib.js';
 
+
+// ---- "Golu Bhaiyaa": original desi hero (cream kurta, green Nehru jacket, checked gamchha, mustache, wavy quiff)
+function addGolu(A,o,torso,head,root){
+  const cream=mat(0xf3ead6,{r:0.85}),creamD=mat(0xd9ccb0,{r:0.9}),jac=mat(0x1f6b4a,{r:0.55}),jacD=mat(0x144a33,{r:0.6}),gold=mat(0xe6b422,{r:0.3,m:0.7}),
+    hairM=mat(0x15121a,{r:0.4}),steel=mat(0xc8ccd4,{r:0.25,m:0.9}),red=mat(0xd0262c,{r:0.7}),whiteC=mat(0xfafafa,{r:0.8}),brown=mat(0x6a3f22,{r:0.6});
+  // long kurta skirt over the pyjama + hem band
+  torso.add(mesh(rb(1.8,1.05,1.0,0.22),cream,0,-0.28,0,true));
+  torso.add(mesh(rb(1.82,0.1,1.02,0.05),gold,0,-0.78,0));
+  for(const x of[-0.55,0.55])torso.add(mesh(rb(0.05,0.9,0.03,0.015),creamD,x,-0.28,0.51));      // fabric folds
+  // side slits
+  for(const s of[-1,1])torso.add(mesh(rb(0.05,0.5,0.9,0.02),creamD,s*0.9,-0.5,0));
+  // Nehru jacket: front panels, back, lapels, edge trim
+  for(const s of[-1,1]){
+    torso.add(mesh(rb(0.78,1.62,0.12,0.08),jac,s*0.44,0.86,0.5,true));
+    torso.add(mesh(rb(0.12,1.62,0.14,0.04),jacD,s*0.08,0.86,0.52));
+    torso.add(mesh(rb(0.11,1.55,0.13,0.04),gold,s*0.78,0.9,0.5));
+  }
+  torso.add(mesh(rb(1.74,1.62,0.1,0.1),jac,0,0.86,-0.47));
+  // kurta placket, buttons, collar
+  torso.add(mesh(rb(0.2,0.7,0.05,0.02),cream,0,1.5,0.5));
+  for(let i=0;i<3;i++)torso.add(sph(0.05,gold,0,1.72-i*0.22,0.54));
+  torso.add(mesh(rb(0.62,0.2,0.62,0.08),cream,0,1.72,0.0));
+  // pocket + pocket square
+  torso.add(mesh(rb(0.3,0.26,0.05,0.03),jacD,0.5,1.25,0.57));
+  torso.add(mesh(rb(0.16,0.12,0.05,0.02),red,0.52,1.42,0.57));
+  // gamchha: red and white checked scarf draped over the neck with a hanging tail
+  const chk=document.createElement('canvas');chk.width=chk.height=64;const g=chk.getContext('2d');g.fillStyle='#d0262c';g.fillRect(0,0,64,64);g.fillStyle='#fafafa';
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2==0)g.fillRect(i*16,j*16,16,16);
+  const tex=new THREE.CanvasTexture(chk);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2,1);
+  const gm=mat(0xffffff,{r:0.8,map:tex});
+  const neck=mesh(rb(1.3,0.3,1.0,0.12),gm,0,1.78,0.02,true);torso.add(neck);
+  const tail=mesh(rb(0.34,1.2,0.07,0.04),gm,-0.42,1.1,0.56,true);tail.rotation.z=0.06;torso.add(tail);
+  // sleeve cuffs + kada (steel bangle) + rolled sleeve band
+  A.arms.forEach((a,i)=>{
+    a.add(mesh(rb(0.64,0.22,0.64,0.08),creamD,0,-0.86,0));
+    const k=new THREE.Mesh(new THREE.TorusGeometry(0.28,0.05,8,16),steel);k.rotation.x=Math.PI/2;k.position.y=-1.08;a.add(k);
+    a.add(mesh(rb(0.62,0.12,0.62,0.05),jacD,0,-0.12,0));
+  });
+  // wavy black hair: base, big swept quiff, side curls
+  head.add(mesh(rb(1.3,0.5,1.22,0.24),hairM,0,1.2,-0.02,true));
+  head.add(mesh(rb(1.3,1.0,0.4,0.2),hairM,0,0.72,-0.5));
+  const q=mesh(rb(1.0,0.5,0.8,0.25),hairM,0.12,1.5,0.18,true);q.rotation.z=-0.22;head.add(q);
+  const q2=mesh(rb(0.7,0.4,0.6,0.2),hairM,0.4,1.62,0.22,true);q2.rotation.z=-0.5;head.add(q2);
+  for(const [x,y,z] of [[-0.62,0.98,0.1],[0.62,0.98,0.1],[-0.64,0.7,-0.05],[0.64,0.7,-0.05]])head.add(sph(0.2,hairM,x,y,z,0.8,1.3,1,true));
+  head.add(mesh(rb(1.0,0.14,0.14,0.06),hairM,0,1.05,0.56)); // fringe
+  // thick mustache, bushy brows, nose, sideburns
+  for(const s of[-1,1]){const m=mesh(rb(0.36,0.12,0.12,0.05),hairM,s*0.17,0.43,0.6);m.rotation.z=s*-0.18;head.add(m);
+    head.add(sph(0.06,hairM,s*0.38,0.4,0.58,1,1.6,1));}
+  head.add(sph(0.09,mat(0xc9855a,{r:0.7}),0,0.5,0.62,1,1.1,1));
+  A.brows.forEach(b=>{b.scale.set(1.25,2.2,1)});
+  // caps of the shoes -> brown leather chappals with strap
+  A.legs.forEach(l=>{l.add(mesh(rb(0.72,0.1,0.34,0.04),brown,0,-1.12,0.38));});
+}
+
 export function makeAvatar(o={}){
   o=Object.assign({skin:0xf1c49b,hair:'cap',hc:0x2a2230,torso:0x1f3d8f,legs:0x454b5c,tie:0xc0202a,badge:true,robe:null,trim:0xffd23f,glasses:false,shoes:0x24242c,scale:1,stone:false},o);
   const root=new THREE.Group();const A={root};
@@ -63,6 +117,7 @@ export function makeAvatar(o={}){
   if(o.hair==='cap'){hair.add(mesh(rb(1.32,0.16,0.18,0.07),hairM,0,1.08,0.52))}
   if(o.hair==='tuft'){hair.add(mesh(rb(1.3,0.42,1.2,0.2),hairM,0,1.1,0,true));hair.add(mesh(rb(0.6,0.3,0.5,0.15),hairM,0.1,1.4,0.25,true))}
   if(o.glasses){for(const s of[-1,1]){const g=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.022,6,16),mat(0x8a7a30,{m:0.6,r:0.3}));g.position.set(s*0.28,0.66,0.58);head.add(g)}head.add(mesh(bx(0.18,0.03,0.03),mat(0x8a7a30),0,0.68,0.58,false,false))}
+  if(o.style==='golu')addGolu(A,o,torso,head,root);
   // umbrella
   const um=new THREE.Group();um.visible=false;root.add(um);A.um=um;
   um.add(mesh(cyl(0.05,0.05,3.2,6),mat(0x4a3a2a,{r:0.5}),0,1.6,0));

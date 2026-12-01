@@ -22,14 +22,20 @@ const HIGH={square:R([0,22,14],[0,2,0],60),class:R([0,12,8],[0,2,-6],60),bed:R([
   forest:R([0,22,14],[0,2,0],60),rooftop:R([0,20,12],[0,1,0],60),beach:R([0,22,14],[0,2,0],60)};
 const SIDE={square:R([-14,5,14],[0,4,0],54,{p2:[14,5,14],dolly:0}),class:R([8,4.6,-6.5],[0,3.4,-6.5],52),bed:R([-5,4,5],[1,2.6,0],50),street:R([4.5,3.8,-7],[-3,3.6,-9],54),tower:R([-16,5,10],[0,4,0],54,{p2:[16,5,10],dolly:0}),
   forest:R([-14,5,12],[0,4.5,2],54,{p2:[14,5,12],dolly:0}),rooftop:R([-13,4.5,10],[0,5,0],56,{p2:[13,4.5,10],dolly:0}),beach:R([-14,4.5,12],[0,4.5,2],54,{p2:[14,4.5,12],dolly:0})};
+const TWO=(sign,d=9.5)=>A=>{const a=A.kai,b=A.mom;if(!a||!b)return CU('kai',8.5,0.3,3.8,{fov:50,ly:3.8})(A);
+  const mx=(a.p[0]+b.p[0])/2,mz=(a.p[1]+b.p[1])/2,ry=(a.ry||0)+sign*0.45,y=a.y||0;
+  return R([mx+Math.sin(ry)*d,y+4.4,mz+Math.cos(ry)*d],[mx,y+3.6,mz],48,{dolly:0.07})};
 function cam(name,set){
+  const k=(set==='class'||set==='bed')?0.6:1;const CU_=(id,d,...r)=>CU(id,d*k,...r);
+  if(/^low/.test(name)&&(set==='class'||set==='bed'))name='med'+name.slice(3);
   switch(name){
     case 'wide':return WIDE[set];case 'high':return HIGH[set];case 'side':return SIDE[set];
-    case 'cuA':return CU('kai',3.8,0,4.3,{fov:38});case 'cuB':return CU('mom',3.8,0,4.5,{fov:40,ly:4.0});
-    case 'pushA':return CU('kai',4.6,0,4.3,{fov:40,dolly:0.12});case 'pushB':return CU('mom',4.6,0,4.5,{fov:42,ly:4.0,dolly:0.12});
-    case 'medA':return CU('kai',7,0.25,3.6,{fov:50,ly:3.8});case 'medB':return CU('mom',7,0.25,3.6,{fov:50,ly:3.8});
-    case 'lowA':return CU('kai',4.2,0.3,1.8,{fov:62,ly:5.4});case 'lowB':return CU('mom',4.2,0.3,1.8,{fov:62,ly:5.4});
-    case 'sideA':return CU('kai',4.2,-0.8,4.3,{fov:42});case 'sideB':return CU('mom',4.4,0.7,4.6,{fov:44,ly:4.2});
+    case 'two':return TWO(1,9.5*k);case 'twoB':return TWO(-1,9.5*k);
+    case 'cuA':return CU_('kai',5.6,0.15,4.4,{fov:44,ly:4.0});case 'cuB':return CU_('mom',5.6,0.15,4.5,{fov:44,ly:4.0});
+    case 'pushA':return CU_('kai',6.8,0.1,4.4,{fov:44,ly:4.0,dolly:0.12});case 'pushB':return CU_('mom',6.8,0.1,4.5,{fov:44,ly:4.0,dolly:0.12});
+    case 'medA':return CU_('kai',8.5,0.3,3.8,{fov:50,ly:3.8});case 'medB':return CU_('mom',8.5,0.3,3.8,{fov:50,ly:3.8});
+    case 'lowA':return CU_('kai',5.4,0.3,2.4,{fov:58,ly:5.0});case 'lowB':return CU_('mom',5.4,0.3,2.4,{fov:58,ly:5.0});
+    case 'sideA':return CU_('kai',5.8,-0.8,4.3,{fov:44,ly:3.9});case 'sideB':return CU_('mom',5.8,0.7,4.5,{fov:44,ly:4.0});
     case 'up':return R([0,1.5,6],[0,12,-1],72);
     default:return WIDE[set];
   }

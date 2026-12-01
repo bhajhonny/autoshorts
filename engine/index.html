@@ -2,12 +2,13 @@
 <style>
 html,body{margin:0;background:#000;overflow:hidden}
 #wrap{position:relative;width:720px;height:1280px;overflow:hidden}
-canvas{display:block;filter:saturate(1.1) contrast(1.05)}
-#cap{position:absolute;left:0;right:0;top:830px;text-align:center;font-family:'Poppins','Noto Sans Devanagari','Nirmala UI','Mangal','DejaVu Sans',sans-serif;font-weight:800;line-height:1;color:#fff;
+canvas{display:block;filter:saturate(1.08) contrast(1.08) brightness(.98)}
+#cap{position:absolute;left:0;right:0;top:950px;text-align:center;font-family:'Poppins','Noto Sans Devanagari','Nirmala UI','Mangal','DejaVu Sans',sans-serif;font-weight:800;line-height:1;color:#fff;
  -webkit-text-stroke:12px #14102a;paint-order:stroke fill;text-transform:uppercase;white-space:nowrap;text-shadow:0 6px 0 rgba(20,16,42,.5)}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(10,6,24,.38) 100%)}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 </style>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
-</head><body><div id="wrap"><div id="cap"></div><div id="flash"></div><div id="fade"></div></div>
+</head><body><div id="wrap"><div id="cap"></div><div id="vig"></div><div id="flash"></div><div id="fade"></div></div>
 <script type="module" src="/main.js"></script></body></html>
