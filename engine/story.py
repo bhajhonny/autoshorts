@@ -4,6 +4,9 @@ from kokoro_onnx import Kokoro
 SR = 44100
 rng = np.random.default_rng(11)
 VOICES = {"n": ("am_michael", 1.12), "m": ("af_heart", 1.0), "t": ("bf_emma", 1.0)}
+import unicodedata
+def _keep(c): return unicodedata.category(c)[0] in ("L", "M", "N") or c == "'"
+LANG_CODE = "en-us"
 
 # text, voice, ambience, music mood, extra pause after, [(offset sec, sfx)]
 B = [
@@ -80,6 +83,8 @@ if os.path.exists("script.json"):
     B = [(b["text"], b.get("voice", "n"), b.get("amb", "none"), b.get("music", "sunny"), b.get("pad", 0), [tuple(x) for x in b.get("sfx", [])]) for b in SCRIPT["beats"]]
 else:
     SCRIPT = None
+if SCRIPT and SCRIPT.get("lang") == "hi":
+    VOICES = {"n": ("hm_omega", 1.0), "m": ("hf_alpha", 1.0), "t": ("hf_beta", 1.0)}; LANG_CODE = "hi"
 QUOTE_FIX = {  # words spoken by the character voice only (dialogue beats): part of the text after the comma
 }
 GAP_COMMA, GAP_STOP, MIN_BEAT = 0.12, 0.26, 1.15
@@ -95,7 +100,7 @@ for i, (text, v, amb, mus, pad, sfx) in enumerate(B):
     if i == 19: pass
     # character beats: the narrator says "she said" outside the quote; keep one voice per beat for simplicity
     vn, sp = VOICES[v]
-    s, sr = k.create(spoken, voice=vn, speed=sp, lang="en-us")
+    s, sr = k.create(spoken, voice=vn, speed=sp, lang=LANG_CODE)
     s = np.asarray(s, dtype=np.float64)
     idx = np.where(np.abs(s) > 0.015)[0]
     s = s[idx[0]: idx[-1] + 1]
@@ -106,9 +111,9 @@ for i, (text, v, amb, mus, pad, sfx) in enumerate(B):
     gap = GAP_COMMA if text.rstrip().endswith(",") else GAP_STOP
     total = max(MIN_BEAT, dur + gap + pad)
     ws = text.replace("-", " ").split()
-    wts = np.array([len("".join(c for c in w if c.isalpha())) + 1.2 + (0.8 if w[-1] in ",.?!" else 0) for w in ws], float)
+    wts = np.array([len("".join(c for c in w if _keep(c))) + 1.2 + (0.8 if w[-1] in ",.?!।॥" else 0) for w in ws], float)
     edges = np.concatenate([[0], np.cumsum(wts)]) / wts.sum() * dur
-    words = [dict(w="".join(c for c in w if c.isalpha() or c == "'").upper(), t0=round(t + a, 3), t1=round(t + b, 3))
+    words = [dict(w="".join(c for c in w if _keep(c)).upper(), t0=round(t + a, 3), t1=round(t + b, 3))
              for w, a, b in zip(ws, edges[:-1], edges[1:])]
     tl.append(dict(i=i, text=text, v=v, t0=round(t, 3), t1=round(t + total, 3), vt0=round(t, 3), vdur=round(dur, 3), words=words, amb=amb, mus=mus, sfx=sfx))
     clips.append((t, s))
