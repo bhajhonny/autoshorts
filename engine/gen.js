@@ -11,11 +11,17 @@ const SLOT={
   bed:{A:[[0,-1.2],0],B:[[3.9,0.8],-P/2]},
   street:{A:[[0,-12],0],B:[[0,-18],P]},
   tower:{A:[[0,0],P],B:[[0,-6],0]},
+  forest:{A:[[0,4],0],B:[[-2.8,2.4],0.3]},
+  rooftop:{A:[[0,3],0],B:[[-3,1.2],0.3]},
+  beach:{A:[[0,3],0],B:[[-3,2],0.3]},
 };
 const WIDE={square:R([0,5,24],[0,6,-6],60,{dolly:0.12}),class:R([0,6.8,13],[0,3.6,-6],52,{p2:[0,6,10],dolly:0}),
-  bed:R([-9.5,7,10],[1,2.6,0],56,{p2:[-7,6,8],dolly:0}),street:R([0,3.8,3],[0,3.6,-30],56,{dolly:0.02}),tower:R([0,6,15],[0,3.5,2],56,{dolly:0.06})};
-const HIGH={square:R([0,22,14],[0,2,0],60),class:R([0,12,8],[0,2,-6],60),bed:R([0,12,5],[0,1,0],58),street:R([0,14,2],[0,1,-14],58),tower:R([0,24,16],[0,2,0],60,{p2:[16,24,0],dolly:0})};
-const SIDE={square:R([-14,5,14],[0,4,0],54,{p2:[14,5,14],dolly:0}),class:R([8,4.6,-6.5],[0,3.4,-6.5],52),bed:R([-5,4,5],[1,2.6,0],50),street:R([4.5,3.8,-7],[-3,3.6,-9],54),tower:R([-16,5,10],[0,4,0],54,{p2:[16,5,10],dolly:0})};
+  bed:R([-9.5,7,10],[1,2.6,0],56,{p2:[-7,6,8],dolly:0}),street:R([0,3.8,3],[0,3.6,-30],56,{dolly:0.02}),tower:R([0,6,15],[0,3.5,2],56,{dolly:0.06}),
+  forest:R([0,5.5,20],[0,5,-6],58,{dolly:0.1}),rooftop:R([0,5.5,17],[0,9,-10],64,{dolly:0.08}),beach:R([0,5,21],[0,6,-12],60,{dolly:0.1})};
+const HIGH={square:R([0,22,14],[0,2,0],60),class:R([0,12,8],[0,2,-6],60),bed:R([0,12,5],[0,1,0],58),street:R([0,14,2],[0,1,-14],58),tower:R([0,24,16],[0,2,0],60,{p2:[16,24,0],dolly:0}),
+  forest:R([0,22,14],[0,2,0],60),rooftop:R([0,20,12],[0,1,0],60),beach:R([0,22,14],[0,2,0],60)};
+const SIDE={square:R([-14,5,14],[0,4,0],54,{p2:[14,5,14],dolly:0}),class:R([8,4.6,-6.5],[0,3.4,-6.5],52),bed:R([-5,4,5],[1,2.6,0],50),street:R([4.5,3.8,-7],[-3,3.6,-9],54),tower:R([-16,5,10],[0,4,0],54,{p2:[16,5,10],dolly:0}),
+  forest:R([-14,5,12],[0,4.5,2],54,{p2:[14,5,12],dolly:0}),rooftop:R([-13,4.5,10],[0,5,0],56,{p2:[13,4.5,10],dolly:0}),beach:R([-14,4.5,12],[0,4.5,2],54,{p2:[14,4.5,12],dolly:0})};
 function cam(name,set){
   switch(name){
     case 'wide':return WIDE[set];case 'high':return HIGH[set];case 'side':return SIDE[set];
@@ -41,11 +47,14 @@ export function buildSpec(script){
     const nm={A:'kai',B:'mom',extras:'extras',all:'extras'};
     const sp={set,act,cams:cam(b.cam||'wide',set)};
     if(b.speak)sp.speak=nm[b.speak];
-    const cl=[];(b.tell?[].concat(b.tell):[]).forEach(t=>cl.push({on:nm[t.who||'A'],at:t.at??0.8,a:t.a??1,rain:t.rain!==false,dark:t.dark?1:undefined,fl:t.dark?0.5:undefined,only:t.only}));
+    const cl=[],fxl=[];(b.tell?[].concat(b.tell):[]).forEach(t=>{if(t.kind&&t.kind!=='rain'){fxl.push({kind:t.kind,on:nm[t.who||'A']||'kai',at:t.at??0.6});return}cl.push({on:nm[t.who||'A'],at:t.at??0.8,a:t.a??1,rain:t.rain!==false,dark:t.dark?1:undefined,fl:t.dark?0.5:undefined,only:t.only})});
+    if(b.ambient)fxl.push({kind:b.ambient,on:'scene',at:0});
+    if(fxl.length)sp.fx=fxl;
+    if(b.mood&&['day','dusk','night','rainnight','storm','stormdusk','class'].includes(b.mood))sp.mood=b.mood;
     if(cl.length)sp.cl=cl;
     if(set==='square'||set==='street'||set==='class')sp.cu=b.cu||[1,1];
     if(set==='street')sp.rain=1;
-    if(b.fx){const f=b.fx;if(f==='finale')Object.assign(sp,FIN);else Object.assign(sp,f)}
+    if(b.fx&&typeof b.fx==='string'||b.fx&&typeof b.fx==='object'){const f=b.fx;if(f==='finale')Object.assign(sp,FIN);else Object.assign(sp,f)}
     if(b.flash)sp.flash=b.flash;
     return sp});
 }
