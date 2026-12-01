@@ -126,7 +126,7 @@ export function applyAvatar(A,st,t,env,uBeat,ph){
   A.root.scale.setScalar(A.baseScale*(st.sc||1));
   A.torso.rotation.x=lean+(st.lean||0);
   A.head.rotation.set(st.hx||0,st.hy||0,st.hz||0);
-  const E=EXPR[st.e||'neutral'];
+  const E=EXPR[st.e||'neutral']||EXPR.neutral;
   // blink
   const bl=((t*1.0+(st.seed||0)*0.37)%3.1)>3.0?0.08:1;
   A.eyes.forEach(e=>e.scale.set(E.ex,Math.max(0.06,E.ey*bl*(st.eo??1)),1));
