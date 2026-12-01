@@ -10,11 +10,15 @@ on:
         default: "en"
         type: choice
         options: [en, hi]
+      use_my_script:
+        description: "Use my own script from my_script.txt (instead of an AI story)"
+        type: boolean
+        default: false
 permissions: {contents: write}
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 90
     env:
       LANGUAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.language || (github.event.schedule == '0 12 * * *' && 'hi' || 'en') }}
     steps:
@@ -30,6 +34,7 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MY_SCRIPT: ${{ inputs.use_my_script && 'my_script.txt' || '' }}
         run: python pipeline/write_story.py script.json
       - name: Render video
         run: NODE_PATH=$PWD/engine/node_modules PARALLEL=4 bash pipeline/make_video.sh script.json out.mp4
