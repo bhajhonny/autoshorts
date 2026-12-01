@@ -10,14 +10,26 @@ UA = {"User-Agent": "Mozilla/5.0 autoshorts"}
 class Quota(Exception): pass
 
 def http(url, body=None, headers=None):
+    import re, time
     h = dict(UA); h.update(headers or {})
-    req = urllib.request.Request(url, json.dumps(body).encode() if body else None, h)
-    try:
-        return json.loads(urllib.request.urlopen(req, timeout=240).read())
-    except urllib.error.HTTPError as e:
-        txt = e.read().decode()[:300]; print("HTTP", e.code, txt)
-        if e.code in (429, 402, 413) or "quota" in txt.lower() or "rate limit" in txt.lower(): raise Quota(txt)
-        raise
+    for attempt in range(6):
+        req = urllib.request.Request(url, json.dumps(body).encode() if body else None, h)
+        try:
+            return json.loads(urllib.request.urlopen(req, timeout=240).read())
+        except urllib.error.HTTPError as e:
+            txt = e.read().decode()[:600]; print("HTTP", e.code, txt[:300])
+            low = txt.lower()
+            daily = "per day" in low or "(tpd)" in low or "(rpd)" in low or "perday" in low
+            if e.code in (429, 503) and not daily and attempt < 5:
+                m = re.search(r"try again in ([0-9.]+)\s*(ms|s|m)", txt)
+                wait = 15.0
+                if m:
+                    wait = float(m.group(1)) * {"ms": 0.001, "s": 1, "m": 60}[m.group(2)]
+                wait = min(max(wait + 3, 8), 75)
+                print("  waiting %.0fs then retrying" % wait); time.sleep(wait); continue
+            if e.code in (429, 402, 413) or "quota" in low or "rate limit" in low: raise Quota(txt)
+            raise
+    raise Quota("rate limited")
 
 def groq_models():
     if not GROQ: return []
@@ -30,7 +42,7 @@ def groq_models():
     return [("groq", m) for m in want if m in ids]
 
 def groq_call(model, prompt):
-    body = {"model": model, "temperature": 1.0, "max_tokens": 4500, "response_format": {"type": "json_object"},
+    body = {"model": model, "temperature": 1.0, "max_tokens": 4000, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": "You output only valid JSON."}, {"role": "user", "content": prompt}]}
     if "gpt-oss" in model: body["reasoning_effort"] = "low"
     d = http("https://api.groq.com/openai/v1/chat/completions", body, {"Authorization": "Bearer " + GROQ, "Content-Type": "application/json"})
@@ -76,14 +88,14 @@ NAMES_B = ["Mira", "Theo", "Zoe", "Kofi", "Luna", "Arjun", "Pip", "Nora", "Diego
 
 def cards(used):
     r = random.Random(); rule, kind = r.choice(RULES)
-    sets = r.sample(SETS, 5)
+    sets = r.sample(SETS, 3)
     c = {"genre": r.choice(GENRES), "world_rule": rule, "suggested_effect_kind": kind, "locations_to_use": sets,
          "twist": r.choice(TWISTS), "tone": r.choice(TONES), "narrator_name": r.choice(NAMES_HI_A if LANGUAGE == "hi" else NAMES_A), "second_character_name": r.choice(NAMES_HI_B if LANGUAGE == "hi" else NAMES_B)}
     return c
 
 def validate(s):
     bs = s["beats"]
-    assert 28 <= len(bs) <= 90, "need 28-90 beats, got %d" % len(bs)
+    assert 3 <= len(bs) <= 40, "bad beat count %d" % len(bs)
     for b in bs:
         assert b["text"].strip() and len(b["text"]) < 150
         b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
@@ -94,10 +106,10 @@ def validate(s):
             if t.get("kind") not in KINDS: t["kind"] = "rain"
         if b.get("ambient") not in ("snow", "leaves", "sparkles", "bubbles"): b.pop("ambient", None)
     # auto-repair: at least 3 locations, no camera used 3 beats in a row
-    if len({b["set"] for b in bs}) < 3:
-        pool = [x for x in SETS if x != bs[0]["set"]][:2]; n = len(bs)
+    if len({b["set"] for b in bs}) < 2:
+        other = [x for x in SETS if x != bs[0]["set"]][0]; n = len(bs)
         for i, b in enumerate(bs):
-            if i > n // 3: b["set"] = pool[0] if i < 2 * n // 3 else pool[1]
+            if i >= n // 2: b["set"] = other
     order = ["wide", "medA", "cuA", "pushA", "lowA", "side", "cuB", "medB", "high"]
     for i in range(2, len(bs)):
         if bs[i]["cam"] == bs[i - 1]["cam"] == bs[i - 2]["cam"]:
@@ -148,22 +160,77 @@ def make_plan(call, model, base, c):
         except Exception as e: print("  plan retry:", repr(e)[:150])
     return {"cards": c}
 
+
+def words(s):
+    return sum(len(b["text"].split()) for b in s["beats"])
+
+MAXW = 135 if LANGUAGE != "hi" else 125
+
+def write_short(call, model, base, c):
+    err = None
+    for attempt in range(3):
+        try:
+            p = base + "\n\nCREATIVE CARDS FOR THIS STORY (you must use them):\n" + json.dumps(c) + \
+                "\n\nWrite the COMPLETE story now as ONE JSON object (title, description, tags, characters, beats). EXACTLY 12-16 beats and at most 120 spoken words in total, so the video is 45-50 seconds. Output only JSON." + \
+                (("\nFix this problem from your last attempt: " + err) if err else "")
+            out = call(model, p)
+            assert out.get("title") and out.get("characters") and out.get("beats"), "missing title/characters/beats"
+            assert all(isinstance(b, dict) and b.get("text") for b in out["beats"]), "bad beat"
+            n = len(out["beats"]); w = words(out)
+            assert 10 <= n <= 20, "you wrote %d beats, need 12-16" % n
+            assert w <= MAXW, "you wrote %d words, the limit is 120 words in total; shorten it" % w
+            return out
+        except Quota: raise
+        except Exception as e:
+            err = repr(e)[:250]; print("  retry:", err)
+    raise RuntimeError("short story failed")
+
+def convert_mine(call, model, text):
+    """User supplied their own script: keep their words, only add the visual direction."""
+    hindi = any("\u0900" <= ch <= "\u097f" for ch in text)
+    p = SPEC + "\n\nThe author wrote the script below. DO NOT change, translate, shorten or add to their wording: each line of it becomes the \"text\" of one or more consecutive beats (split long lines at sentence ends, max 150 characters per beat). Lines starting with 'A:' or 'narrator:' are voice \"n\"; lines starting with 'B:' or 'friend:' use voice \"m\" and B on screen. Lines without a prefix are narration (voice \"n\"). You decide everything visual: title (if the author gave none), description, tags, characters, set, mood, cam, poses, tells, sfx, music. Output only JSON in the format above.\n\nAUTHOR SCRIPT:\n" + text
+    err = None
+    for attempt in range(3):
+        try:
+            out = call(model, p + (("\nFix this problem from your last attempt: " + err) if err else ""))
+            assert out.get("characters") and out.get("beats"), "missing characters/beats"
+            out.setdefault("title", text.strip().split("\n")[0][:70])
+            out.setdefault("description", ""); out.setdefault("tags", [])
+            out["lang"] = "hi" if hindi else "en"
+            return out
+        except Quota: raise
+        except Exception as e:
+            err = repr(e)[:250]; print("  retry:", err)
+    raise RuntimeError("could not convert your script")
+
+def mine_path():
+    p = os.environ.get("MY_SCRIPT", "").strip()
+    return p if p and os.path.exists(p) and open(p, encoding="utf-8").read().strip() else ""
+
 def main(out="script.json", past="state/past_titles.json"):
     used = json.load(open(past)) if os.path.exists(past) else []
     idea = ideas(); random.shuffle(idea["yt"]); random.shuffle(idea["trends"])
     base = SPEC + "\n\nTRENDING IDEAS (loose inspiration only, never copy names or news):\n" + json.dumps({k: v[:8] for k, v in idea.items()}) + \
-        "\n\nDO NOT repeat these earlier titles or plots:\n" + json.dumps(used[-40:]) + "\n\nThe story is written in a plan plus 3 acts, one request each. Output only JSON." + (HINDI_RULES if LANGUAGE == "hi" else "")
+        "\n\nDO NOT repeat these earlier titles or plots:\n" + json.dumps(used[-40:]) + "\n\nOutput only JSON." + (HINDI_RULES if LANGUAGE == "hi" else "")
     cands = groq_models() + gem_models()
     print("candidates:", cands)
     if not cands: raise SystemExit("No API key found. Put your Groq key in make_video.bat after set GROQ_API_KEY=")
     c = cards(used); print("cards:", c)
+    mine = mine_path()
+    if mine:
+        txt = open(mine, encoding="utf-8").read().strip()
+        if txt.startswith("{"):
+            s = validate(json.loads(txt)); s.setdefault("lang", "hi" if LANGUAGE == "hi" else "en")
+            json.dump(s, open(out, "w", encoding="utf-8"), indent=1); print("OK using your JSON script", len(s["beats"])); return
     for prov, model in cands:
         try:
             print("trying", prov, model)
             call = groq_call if prov == "groq" else gem_call
-            plan = make_plan(call, model, base, c)
-            s = validate(write_acts(call, model, base, plan))
-            s["lang"] = "hi" if LANGUAGE == "hi" else "en"
+            if mine:
+                s = validate(convert_mine(call, model, txt))
+            else:
+                s = validate(write_short(call, model, base, c))
+                s["lang"] = "hi" if LANGUAGE == "hi" else "en"
             json.dump(s, open(out, "w", encoding="utf-8"), indent=1); used.append(s["title"]); os.makedirs(os.path.dirname(past) or ".", exist_ok=True); json.dump(used, open(past, "w"))
             print("OK", prov, model, s["title"], len(s["beats"])); return
         except Quota:
