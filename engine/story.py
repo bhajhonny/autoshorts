@@ -224,8 +224,31 @@ def pad_chord(buf, freqs, t0, dur, g=0.06):
         for det in (-0.4, 0, 0.5):
             s = sum(np.sin(2 * np.pi * (f + det) * h * t_) / h for h in (1, 2, 3, 4))
             place(buf, s * env * g / 3, t0)
+import glob, random as _random, subprocess as _sp
+MUSIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "music")
+_cache = {}
+def ext_track(mood, a, L):
+    """Use a real/pre-made track from the music/ folder if one exists for this mood (names like sunny_1.mp3)."""
+    files = sorted(glob.glob(os.path.join(MUSIC_DIR, mood + "*.mp3")) + glob.glob(os.path.join(MUSIC_DIR, mood + "*.wav")) + glob.glob(os.path.join(MUSIC_DIR, mood + "*.m4a")))
+    if not files: return None
+    r = _random.Random(int(a * 1000) + len(mood))
+    f = r.choice(files)
+    if f not in _cache:
+        raw = _sp.run(["ffmpeg", "-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True).stdout
+        x = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+        if len(x) < SR: return None
+        _cache[f] = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * 0.10
+    x = _cache[f]; n = int(L * SR)
+    st = r.randrange(0, max(1, len(x) - 1))
+    y = np.concatenate([x[st:], x[:st]]) if st else x
+    y = np.tile(y, n // len(y) + 1)[:n].copy()
+    fi = int(min(0.35, L / 3) * SR); y[:fi] *= np.linspace(0, 1, fi); y[-fi:] *= np.linspace(1, 0, fi)
+    return y
+
 def render(mood, a, b):
     L = b - a; buf = np.zeros(int(L * SR) + SR)
+    _e = ext_track(mood, a, L)
+    if _e is not None: return _e
     if mood == "sunny":
         beat = 0.6; ch = [[261.6, 329.6, 392.0], [196.0, 246.9, 392.0], [220.0, 261.6, 329.6], [174.6, 220.0, 261.6]]
         for bar in range(int(L / (4 * beat)) + 1):
