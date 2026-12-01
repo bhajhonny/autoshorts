@@ -1,0 +1,39 @@
+name: hanuman-studio
+on:
+  workflow_dispatch:
+    inputs:
+      topic: {description: "Story / topic", required: true, default: "Bal Hanuman sweeps the temple courtyard before Ram's aarti"}
+      location: {description: "Spiritual location", default: "Ancient Temple Courtyard"}
+      aspect: {description: "Aspect ratio", type: choice, default: "9:16", options: ["9:16", "16:9"]}
+      duration: {description: "Seconds per clip (3-15)", default: "8"}
+      scenes: {description: "Number of scenes", default: "4"}
+      provider: {description: "AI provider", type: choice, default: hybrid, options: [hybrid, grok, gemini]}
+      lang: {description: "Narration language", type: choice, default: hi, options: [hi, en]}
+permissions: {contents: read}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Generate script, keyframes and clips
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          XAI_API_KEY_2: ${{ secrets.XAI_API_KEY_2 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          TOPIC: ${{ inputs.topic }}
+          LOCATION: ${{ inputs.location }}
+        run: |
+          python -m hanuman --topic "$TOPIC" --location "$LOCATION" \
+            --aspect "${{ inputs.aspect }}" --duration "${{ inputs.duration }}" --scenes "${{ inputs.scenes }}" \
+            --provider "${{ inputs.provider }}" --lang "${{ inputs.lang }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hanuman-run
+          path: hanuman_runs/
+          retention-days: 7
