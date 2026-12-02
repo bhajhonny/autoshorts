@@ -1,13 +1,13 @@
 name: generate-video
 on:
   schedule:
-    - cron: "0 4 * * *"    # 09:30 IST -> English
+    - cron: "0 4 * * *"    # 09:30 IST -> Hindi
     - cron: "0 12 * * *"   # 17:30 IST -> Hindi
   workflow_dispatch:
     inputs:
       language:
         description: "Video language (en or hi)"
-        default: "en"
+        default: "hi"
         type: choice
         options: [en, hi]
       use_my_script:
@@ -20,20 +20,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      LANGUAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.language || (github.event.schedule == '0 12 * * *' && 'hi' || 'en') }}
+      STYLE: "2d"
+      LANGUAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.language || 'hi' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - uses: actions/setup-node@v4
         with: {node-version: "20"}
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-color-emoji
       - run: pip install kokoro-onnx soundfile numpy requests google-api-python-client google-auth
       - run: cd engine && npm install && npx playwright install --with-deps chromium
       - name: Write story
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEY_2: ${{ secrets.GROQ_API_KEY_2 }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           MY_SCRIPT: ${{ inputs.use_my_script && 'my_script.txt' || '' }}
         run: python pipeline/write_story.py script.json
       - name: Render video
@@ -46,14 +49,13 @@ jobs:
             out.mp4
             script.json
           retention-days: 3
-      - name: Send video to Telegram
+      - name: Send everything to Telegram
+        if: always()
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-        run: |
-          ffmpeg -y -i out.mp4 -c:v libx264 -b:v 2500k -preset veryfast -c:a copy tg.mp4
-          CAP=$(jq -r '"\(.title // "video")\n\n\(.description // "")"' script.json | head -c 900)
-          curl -s -F chat_id="$TG_CHAT_ID" -F document=@tg.mp4 --form-string caption="$CAP" "https://api.telegram.org/bot$TG_TOKEN/sendDocument"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python pipeline/tg_send.py --title "AutoShorts" --status "${{ job.status }}" --video out.mp4 --script script.json --log engine/run.log
       - name: Save state
         run: |
           git config user.name bot; git config user.email bot@users.noreply.github.com
