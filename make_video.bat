@@ -2,6 +2,8 @@
 REM ==== EDIT THESE TWO LINES: paste your free keys between the = and the end of the line (no spaces, no quotes) ====
 set GROQ_API_KEY=
 set GEMINI_API_KEY=
+REM Style: 2d = flat cartoon (new), 3d = old blocky
+set STYLE=2d
 REM Video language: en = English, hi = Hindi
 set LANGUAGE=hi
 REM To use YOUR OWN script, write it in my_script.txt and remove REM from the next line:
