@@ -62,5 +62,6 @@ export function buildSpec(script){
     if(set==='street')sp.rain=1;
     if(b.fx&&typeof b.fx==='string'||b.fx&&typeof b.fx==='object'){const f=b.fx;if(f==='finale')Object.assign(sp,FIN);else Object.assign(sp,f)}
     if(b.flash)sp.flash=b.flash;
+    if(b.prop&&b.prop.kind)sp.prop=b.prop;if(typeof b.icon==='string'&&b.icon)sp.icon=b.icon;
     return sp});
 }

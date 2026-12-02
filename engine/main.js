@@ -3,6 +3,7 @@ import {makeAvatar,applyAvatar} from './avatar.js';
 import {buildSets} from './sets.js';
 import {addSets} from './sets2.js';
 import {makeFx} from './fx.js';
+import {makeProps} from './props.js';
 import {SPEC as SPEC0} from './beats.js';
 import {buildSpec} from './gen.js';
 
@@ -22,7 +23,7 @@ const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfeeff,60,220);
 const camera=new THREE.PerspectiveCamera(50,W/H,0.1,500);
 {const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.45;}
 
-const S=buildSets(scene);addSets(S,scene);const fxUpdate=makeFx(scene);
+const S=buildSets(scene);addSets(S,scene);const fxUpdate=makeFx(scene);const propsUpdate=makeProps(scene);
 // ---------- named actors ----------
 const ACT={
   kai:makeAvatar({style:'golu',hair:'none',hc:0x15121a,torso:0xf3ead6,legs:0xf3ead6,tie:null,skin:0xd9a074,shoes:0x6a3f22}),
@@ -154,7 +155,7 @@ window.renderAt=function(t){
   camera.position.set(p[0]+set.x+(sp.shake?Math.sin(t*47)*sp.shake:0),p[1]+(sp.shake?Math.sin(t*53)*sp.shake:0),p[2]);
   camera.lookAt(l[0]+set.x,l[1],l[2]);camera.rotation.z+=0.006*Math.sin(t*2.7);
   camera.fov=(cs.fov||48)*(cs.fov2?1:1);if(cs.fov2)camera.fov=lerp(cs.fov,cs.fov2,ease(cu));camera.updateProjectionMatrix();
-  fxUpdate(tb,sp,A,set,camera,actorWorld);
+  fxUpdate(tb,sp,A,set,camera,actorWorld);propsUpdate(tb,sp,A,set,camera,actorWorld);
   // ---- mood
   const md=MOOD[sp.mood||SETMOOD[sp.set]];
   const fl=(sp.flash||[]).reduce((m,o)=>Math.max(m,tb>=o?Math.exp(-(tb-o)/0.1):0),0);

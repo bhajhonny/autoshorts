@@ -5,11 +5,11 @@ if(fs.existsSync(out)){console.log('skip',out);process.exit(0)}
 (async()=>{
  const ARGS=process.env.SOFT?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-gpu-rasterization'];
  let b;for(const ch of ['chrome','msedge',undefined]){try{b=await chromium.launch(ch?{channel:ch,args:ARGS}:{args:ARGS});break}catch(e){if(!ch)throw e}}
- const p=await b.newPage({viewport:{width:720,height:1280},deviceScaleFactor:1});
+ const p=await b.newPage({viewport:{width:720,height:1280},deviceScaleFactor:+(process.env.DSF||1)});
  p.on('pageerror',e=>console.log('PAGE ERROR',e.message.slice(0,300)));p.on('console',m=>{if(m.type()==='error')console.log('CONSOLE',m.text().slice(0,200))});p.on('requestfailed',r=>console.log('REQ FAILED',r.url()));
- await p.goto('http://localhost:8124/index.html?dpr=1.5');
+ await p.goto('http://localhost:8124/'+(process.env.PAGE||'index.html')+'?dpr=1.5');
  await p.waitForFunction('window.ready===true',null,{timeout:900000});
- const f=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate',String(FPS),'-c:v','mjpeg','-i','-','-vf','scale=1080:1920,format=yuv420p','-c:v','libx264','-crf','19','-preset','veryfast','-pix_fmt','yuv420p',`tmp_${out}`]);
+ const f=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate',String(FPS),'-c:v','mjpeg','-i','-','-vf',(process.env.DSF?'format=yuv420p':'scale=1080:1920,format=yuv420p'),'-c:v','libx264','-crf','19','-preset','veryfast','-pix_fmt','yuv420p',`tmp_${out}`]);
  for(let i=a;i<z;i++){await p.evaluate(t=>window.renderAt(t),i/FPS);const buf=await p.screenshot({type:'jpeg',quality:92});if(!f.stdin.write(buf))await new Promise(r=>f.stdin.once('drain',r));}
  f.stdin.end();await new Promise(r=>f.on('close',c=>{if(c===0)fs.renameSync(`tmp_${out}`,out);r()}));await b.close();console.log('done',out);
 })();
