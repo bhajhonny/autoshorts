@@ -37,3 +37,10 @@ jobs:
           name: hanuman-run
           path: hanuman_runs/
           retention-days: 7
+      - name: Send everything to Telegram
+        if: always()
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python pipeline/tg_send.py --title "Hanuman Studio" --status "${{ job.status }}" --run-dir "hanuman_runs/*"
