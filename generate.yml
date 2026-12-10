@@ -17,10 +17,14 @@ jobs:
       - run: pip install kokoro-onnx soundfile numpy requests google-api-python-client google-auth
       - run: cd engine && npm install && npx playwright install --with-deps chromium
       - name: Write story
-        env: {GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"}
+        env:
+          GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"
+          STYLE: "3d"
         run: python pipeline/write_story.py script.json
       - name: Render video
-        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=3 pipeline/make_video.sh script.json out.mp4
+        env:
+          STYLE: "3d"
+        run: NODE_PATH=$PWD/engine/node_modules PARALLEL=4 pipeline/make_video.sh script.json out.mp4
       - name: Upload private draft + ask on Telegram
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

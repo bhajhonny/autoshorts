@@ -26,7 +26,7 @@ const camera=new THREE.PerspectiveCamera(50,W/H,0.1,500);
 const S=buildSets(scene);addSets(S,scene);const fxUpdate=makeFx(scene);const propsUpdate=makeProps(scene);
 // ---------- named actors ----------
 const ACT={
-  kai:makeAvatar({style:'golu',hair:'none',hc:0x15121a,torso:0xf3ead6,legs:0xf3ead6,tie:null,skin:0xd9a074,shoes:0x6a3f22}),
+  kai:AV(CH.A,{hair:'spiky',hc:0x22202a,torso:0x2f6fd8,legs:0x3a3e4c,tie:null,skin:0xf1c49b,shoes:0x24242c}),
   mom:AV(CH.B,{hair:'long',hc:0x6a4026,torso:0x3f8f5a,tie:null,legs:0x5a4a3a}),
   teacher:makeAvatar({hair:'bun',hc:0xc4c8d0,robe:0x5a2d82,trim:0xffd23f,glasses:true,tie:null,skin:0xf4d0b0}),
   liar:makeAvatar({hair:'tuft',hc:0xb8441a,torso:0xa83030,tie:null,legs:0x3a3a4a,umb:0x2f6fd8,scale:1.08}),

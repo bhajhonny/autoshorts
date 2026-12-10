@@ -3,7 +3,7 @@ import json, os, sys, urllib.request, urllib.error, random
 sys.path.insert(0, os.path.dirname(__file__))
 from trends import ideas
 
-STYLE = os.environ.get("STYLE", "2d").strip().lower()
+STYLE = os.environ.get("STYLE", "3d").strip().lower()
 SPEC = open(os.path.join(os.path.dirname(__file__), "script_format_2d.md" if STYLE == "2d" else "script_format.md"), encoding="utf-8").read()
 def _keys(n): return [v for v in (os.environ.get(n, "").strip(), os.environ.get(n + "_2", "").strip(), os.environ.get(n + "_3", "").strip()) if v]
 GROQ_KEYS, GEM_KEYS = _keys("GROQ_API_KEY"), _keys("GEMINI_API_KEY")
@@ -66,20 +66,25 @@ KINDS = {"rain", "rainbow", "hearts", "stars", "notes", "bubbles", "coins", "mar
 PROPS = {"cake", "book", "phone", "ball", "gift", "trophy", "laddoo", "pizza", "paper", "bat", "kite", "balloon", "dog", "cat", "chest", "money", "umbrella", "camera"}
 MOODS = {"day", "dusk", "night", "rainnight", "storm", "stormdusk", "class"}
 
-GENRES = ["warm friendship comedy", "school drama with a big twist", "mystery with a funny reveal", "bittersweet family story",
-          "underdog contest story", "light spooky adventure (kid-safe)", "first-crush story", "lost-and-found adventure",
-          "prank gone wrong", "kindness-pays-off story", "rivalry that turns into friendship", "keeping-a-secret story"]
-RULES = [("every lie makes a rain cloud appear over your head", "rain"), ("every kind act makes a rainbow appear above you", "rainbow"),
-         ("hearts float up whenever you like someone", "hearts"), ("stars sparkle around you when you tell the truth", "stars"),
-         ("when you sing, music notes drift out and show how you feel", "notes"), ("bubbles float up when you are nervous", "bubbles"),
-         ("coins shower down when you keep a promise", "coins"), ("your tears turn into bouncing marbles", "marbles"),
-         ("sparkles surround anyone who is hiding something", "sparkles"), ("pink petals fall when you are embarrassed", "leaves"),
-         ("snow falls over anyone who feels lonely", "snow"), ("a rainbow shows when you are brave", "rainbow"),
-         ("music notes float out when you tell a joke that is not funny", "notes"), ("hearts pop out when you say sorry and mean it", "hearts"),
-         ("stars appear when you help a stranger", "stars"), ("coins rain down when you share your lunch", "coins")]
-TWISTS = ["the 'villain' was secretly helping all along", "the narrator caused the whole problem", "the rule exposes the narrator's biggest secret",
-          "one tiny act of kindness fixes everything", "the rival needs the exact same help", "the rule was a gift, not a curse",
-          "the 'monster' is just lonely", "the narrator must break the rule to do the right thing", "everyone had the same secret"]
+GENRES = ["high-stakes town rule survival", "supernatural mystery with a loophole twist", "bittersweet sacrifice story",
+          "tyrant vs clever kid showdown", "cursed game with a midnight deadline", "secret power with a hidden cost",
+          "forbidden woods monster thriller", "underdog trial with a clever twist"]
+RULES = [("everyone must copy the person wearing the golden crown, or turn to stone at midnight", "sparkles"),
+         ("on your 12th birthday you add one permanent rule to the world, unless the ruler vetoes it", "stars"),
+         ("saying the monster's forgotten name forces it to obey whatever you command", "rain"),
+         ("everyone can fly as long as they hold a single breath, and drop the moment they exhale", "bubbles"),
+         ("whoever still holds the glowing tag mark at midnight is taken forever", "sparkles"),
+         ("every lie summons a storm cloud over your head that never stops raining", "rain"),
+         ("your shadow moves on its own, but disappears the moment the lights go out", "sparkles"),
+         ("every promise drops a golden coin, and breaking one turns your coins to ash", "coins"),
+         ("when you feel true fear, snow begins falling indoors around you", "snow"),
+         ("music notes float out of anyone who is keeping a life-or-death secret", "notes")]
+TWISTS = ["a literal wordplay loophole flips the villain's own rule against them",
+          "a best friend secretly sacrifices themselves to save the narrator",
+          "the narrator turns the deadly rule back onto the monster itself",
+          "the rule never said the thing had to belong to you",
+          "the creepy curse was actually a lost loved one protecting the narrator",
+          "the villain's own ego triggers every vetoed rule at once"]
 TONES = ["funny and fast", "heartwarming", "tense, then a huge relief", "bittersweet, ending hopeful", "wholesome chaos"]
 NAMES_A = ["Leo", "Maya", "Ravi", "Finn", "Aiko", "Omar", "Ivy", "Sam", "Nia", "Kai"]
 NAMES_HI_A = ["आरव", "रोहन", "कबीर", "अर्जुन", "विहान", "ईशान", "नील", "अयान"]
@@ -193,14 +198,18 @@ def cards(used):
     r = random.Random(); rule, kind = r.choice(RULES)
     sets = r.sample(SETS, 3)
     c = {"genre": r.choice(GENRES), "world_rule": rule, "suggested_effect_kind": kind, "locations_to_use": sets,
-         "twist": r.choice(TWISTS), "tone": r.choice(TONES), "narrator_name": ("गोलू भैया" if LANGUAGE == "hi" else "Golu Bhaiyaa"), "second_character_name": r.choice(NAMES_HI_B if LANGUAGE == "hi" else NAMES_B)}
+         "twist": r.choice(TWISTS), "tone": r.choice(TONES),
+         "narrator_name": r.choice(NAMES_HI_A if LANGUAGE == "hi" else NAMES_A),
+         "second_character_name": r.choice(NAMES_HI_B if LANGUAGE == "hi" else NAMES_B)}
     return c
 
 def validate(s):
     if STYLE == "2d": return validate2d(s)
     bs = s["beats"]
-    s.setdefault("characters", {})["A"] = {"style": "golu"}
-    assert 3 <= len(bs) <= 40, "bad beat count %d" % len(bs)
+    ch = s.setdefault("characters", {})
+    if not isinstance(ch.get("A"), dict): ch["A"] = {"hair": "spiky", "hc": "#22202a", "torso": "#2f6fd8", "legs": "#3a3e4c"}
+    ch["A"].pop("style", None)
+    assert 15 <= len(bs) <= 65, "bad beat count %d" % len(bs)
     for b in bs:
         assert b["text"].strip() and len(b["text"]) < 150
         b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
@@ -224,9 +233,9 @@ def validate(s):
     return s
 
 ACTS = [
-    "ACT 1 OF 3. Output the FULL JSON object (title, description, tags, characters, beats) but with ONLY the first 16-22 beats: cold-open hook, the world rule shown visually, the narrator's want and fear, the first complication. Do NOT end the story.",
-    "ACT 2 OF 3. Output JSON {\"beats\":[...]} with 16-22 NEW beats: escalation, rising stakes, a reversal, the TWIST, and the darkest moment. Continue seamlessly. Do NOT end the story. Use the same beat fields and keep varying set, mood, cam and tell.",
-    "ACT 3 OF 3. Output JSON {\"beats\":[...]} with 16-22 NEW beats: the climax, the payoff that re-frames the opening rule, and a final hook line. END the story. Use the same beat fields.",
+    "ACT 1 OF 3 (Beats 1-14). Output the FULL JSON object (title, description, tags, characters, beats) with 12-15 beats: cold-open 'In this town/world...' rule hook, 2-3 town examples + 1 dark precedent, and the narrator's personal handicap/crisis. Do NOT end the story. Animate movement ('to') and crowd reactions ('xe').",
+    "ACT 2 OF 3 (Beats 15-28). Output JSON {\"beats\":[...]} with 12-15 NEW beats: ticking clock, antagonist/danger closing in, rising stakes, and the darkest moment before the climax. Continue seamlessly without repeating earlier beats. Keep varying set, mood, cam, poses, and sfx.",
+    "ACT 3 OF 3 (Beats 29-42). Output JSON {\"beats\":[...]} with 12-16 NEW beats: tense countdown climax (with shake/flash), the clever loophole or emotional sacrifice twist that re-frames Beat 1, and a razor-sharp final line. END the story.",
 ]
 
 def write_acts(call, model, base, plan):
@@ -240,7 +249,7 @@ def write_acts(call, model, base, plan):
                     ctx += "\n\nSTORY SO FAR\nTitle: " + story["title"] + "\nCharacters: " + json.dumps(story["characters"]) + "\nBeats so far (text only): " + json.dumps([b["text"] for b in story["beats"]])
                 out = call(model, base + ctx + "\n\nNOW WRITE " + act + (f"\nFix this problem from your last attempt: {err}" if err else ""))
                 new = out["beats"]
-                assert len(new) >= 10, "act %d had only %d beats, need 16-22" % (i + 1, len(new))
+                assert len(new) >= 10, "act %d had only %d beats, need 12-16" % (i + 1, len(new))
                 assert all(isinstance(b, dict) and b.get("text") for b in new), "bad beat"
                 if story is None:
                     assert out.get("title") and out.get("characters"), "act 1 needs title and characters"
@@ -271,9 +280,16 @@ def make_plan(call, model, base, c):
 def words(s):
     return sum(len(b["text"].split()) for b in s["beats"])
 
-MAXW = 135 if LANGUAGE != "hi" else 125
+MAXW = (440 if STYLE == "3d" else 135) if LANGUAGE != "hi" else (380 if STYLE == "3d" else 125)
 
 def write_short(call, model, base, c):
+    if STYLE == "3d":
+        plan = make_plan(call, model, base, c)
+        out = write_acts(call, model, base, plan)
+        w = words(out)
+        if w > MAXW:
+            print("  warning: word count", w, "exceeded", MAXW)
+        return out
     err = None
     for attempt in range(3):
         try:
