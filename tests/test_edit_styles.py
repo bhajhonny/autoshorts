@@ -402,3 +402,171 @@ class TestVillainDuration(unittest.TestCase):
         # segment plan at 4s cuts gives a real video, not 8 stubs
         plan = es.segment_plan(captured["duration"], 4.0)
         self.assertGreaterEqual(len(plan), 9)
+
+
+class TestYtdlpLadder(unittest.TestCase):
+    """Cookie-free yt-dlp ladder: mweb+POT, android_vr, web_embedded,
+    tv; cookies only as last fallback (edit-styles #7 bot-block)."""
+
+    def _cookies(self, d):
+        path = os.path.join(d, "cookies.txt")
+        with open(path, "w") as f:
+            f.write("# Netscape HTTP Cookie File\n")
+        return path
+
+    def test_default_order_cookie_free_no_cookies_file(self):
+        attempts = es.ytdlp_attempts(env={})
+        self.assertEqual([a["label"] for a in attempts],
+                         ["mweb", "android_vr", "web_embedded", "tv"])
+        self.assertTrue(all(not a["cookies"] for a in attempts))
+
+    def test_cookies_last_by_default(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            env = {"YOUTUBE_COOKIES_FILE": self._cookies(d)}
+            attempts = es.ytdlp_attempts(env=env)
+        self.assertEqual([a["label"] for a in attempts],
+                         ["mweb", "android_vr", "web_embedded", "tv",
+                          "mweb+cookies"])
+        self.assertTrue(attempts[-1]["cookies"])
+        self.assertTrue(all(not a["cookies"] for a in attempts[:-1]))
+
+    def test_cookies_never_and_first(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            base = {"YOUTUBE_COOKIES_FILE": self._cookies(d)}
+            never = es.ytdlp_attempts(
+                env={**base, "YTDLP_USE_COOKIES": "never"})
+            first = es.ytdlp_attempts(
+                env={**base, "YTDLP_USE_COOKIES": "first"})
+            bogus = es.ytdlp_attempts(
+                env={**base, "YTDLP_USE_COOKIES": "bogus"})
+        self.assertNotIn("mweb+cookies", [a["label"] for a in never])
+        self.assertEqual(first[0]["label"], "mweb+cookies")
+        # Invalid mode falls back to auto (cookies last), never first.
+        self.assertEqual(bogus[-1]["label"], "mweb+cookies")
+
+    def test_missing_cookies_file_no_cookie_attempt(self):
+        env = {"YOUTUBE_COOKIES_FILE": "/nonexistent/cookies.txt"}
+        labels = [a["label"] for a in es.ytdlp_attempts(env=env)]
+        self.assertNotIn("mweb+cookies", labels)
+
+    def test_env_clients_override_and_visionos_dropped(self):
+        env = {"YTDLP_CLIENTS": "tv, visionos, mweb, tv"}
+        self.assertEqual(
+            [a["label"] for a in es.ytdlp_attempts(env=env)],
+            ["tv", "mweb"])
+        # All-invalid override falls back to the default ladder.
+        env = {"YTDLP_CLIENTS": "visionos"}
+        self.assertEqual(
+            [a["label"] for a in es.ytdlp_attempts(env=env)],
+            ["mweb", "android_vr", "web_embedded", "tv"])
+
+    def test_mweb_args_have_pot_and_no_cookies(self):
+        args = es._ytdlp_args({"client": "mweb", "cookies": False,
+                               "label": "mweb"}, env={})
+        joined = " ".join(args)
+        self.assertIn("youtube:player_client=mweb", joined)
+        self.assertIn("youtubepot-bgutilhttp:base_url="
+                      "http://127.0.0.1:4416", joined)
+        self.assertNotIn("--cookies", args)
+        self.assertNotIn("visionos", joined)
+
+    def test_non_pot_client_args_and_custom_pot_url(self):
+        args = es._ytdlp_args({"client": "android_vr",
+                               "cookies": False, "label": "android_vr"},
+                              env={})
+        joined = " ".join(args)
+        self.assertIn("youtube:player_client=android_vr", joined)
+        self.assertNotIn("youtubepot-bgutilhttp", joined)
+        args = es._ytdlp_args({"client": "mweb", "cookies": False,
+                               "label": "mweb"},
+                              env={"YTDLP_POT_BASE_URL":
+                                   "http://127.0.0.1:9999"})
+        self.assertIn("youtubepot-bgutilhttp:base_url="
+                      "http://127.0.0.1:9999", " ".join(args))
+
+    def test_cookie_attempt_args_include_cookies_and_pot(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = self._cookies(d)
+            args = es._ytdlp_args(
+                {"client": "mweb", "cookies": True,
+                 "label": "mweb+cookies"},
+                env={"YOUTUBE_COOKIES_FILE": path})
+        self.assertIn("--cookies", args)
+        self.assertEqual(args[args.index("--cookies") + 1], path)
+        self.assertIn("youtubepot-bgutilhttp:base_url="
+                      "http://127.0.0.1:4416", " ".join(args))
+
+    def _fake_proc(self, rc, stdout="", stderr=""):
+        class P:
+            pass
+        p = P()
+        p.returncode, p.stdout, p.stderr = rc, stdout, stderr
+        return p
+
+    def test_run_moves_to_next_client_on_bot_check(self):
+        from unittest import mock
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            if len(calls) == 1:
+                return self._fake_proc(
+                    1, stderr="ERROR: Sign in to confirm you're "
+                              "not a bot")
+            return self._fake_proc(0, stdout="ok")
+
+        env = {"YTDLP_CLIENT_BACKOFF_SECONDS": "0"}
+        with mock.patch.dict(os.environ, env, clear=False), \
+                mock.patch.object(es.subprocess, "run", fake_run):
+            # Ensure no cookies attempt sneaks in from the real env.
+            with mock.patch.dict(os.environ,
+                                 {"YOUTUBE_COOKIES_FILE": ""}):
+                proc = es._run_ytdlp(["https://youtu.be/x"], timeout=60,
+                                     label="test")
+        self.assertIsNotNone(proc)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("youtube:player_client=mweb", " ".join(calls[0]))
+        self.assertIn("youtube:player_client=android_vr",
+                      " ".join(calls[1]))
+        self.assertTrue(all("--cookies" not in c for c in calls))
+
+    def test_run_caps_attempts_and_stops_on_unavailable(self):
+        from unittest import mock
+        calls = []
+
+        def bot_run(cmd, **kw):
+            calls.append(cmd)
+            return self._fake_proc(1, stderr="Sign in to confirm "
+                                             "you're not a bot")
+
+        env = {"YTDLP_CLIENT_BACKOFF_SECONDS": "0",
+               "YTDLP_MAX_ATTEMPTS": "2", "YOUTUBE_COOKIES_FILE": ""}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(es.subprocess, "run", bot_run):
+            self.assertIsNone(es._run_ytdlp(["u"], timeout=60,
+                                            label="cap"))
+        self.assertEqual(len(calls), 2)
+
+        calls.clear()
+
+        def gone_run(cmd, **kw):
+            calls.append(cmd)
+            return self._fake_proc(1, stderr="ERROR: Video unavailable")
+
+        env["YTDLP_MAX_ATTEMPTS"] = ""
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(es.subprocess, "run", gone_run):
+            self.assertIsNone(es._run_ytdlp(["u"], timeout=60,
+                                            label="gone"))
+        self.assertEqual(len(calls), 1)  # no client fixes unavailable
+
+    def test_search_ok(self):
+        self.assertTrue(es._search_ok(
+            self._fake_proc(0, stdout='{"entries": []}')))
+        self.assertFalse(es._search_ok(
+            self._fake_proc(1, stderr="Sign in to confirm you're "
+                                      "not a bot")))
+        self.assertFalse(es._search_ok(self._fake_proc(0, stdout="")))

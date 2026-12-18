@@ -8,5 +8,9 @@ google-auth
 # Only needed locally for pipeline/get_youtube_token.py (one-time setup)
 google-auth-oauthlib
 # Edit styles (pipeline/edit_styles.py): clip download + narration
-yt-dlp[default]>=2025.11.12
+yt-dlp[default]>=2026.12.12  # latest stable floor (2026-12-19)
+# GVS PO Token provider plugin for the mweb client (cookie-free
+# downloads); must match the POT server version in the workflow
+# (docker brainicism/bgutil-ytdlp-pot-provider:2.0.2).
+bgutil-ytdlp-pot-provider==2.0.2
 edge-tts>=7.0
