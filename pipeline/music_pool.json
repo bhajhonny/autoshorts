@@ -1,1 +1,127 @@
-{"_comment":"Trending Shorts Sounds pool (Bharat screenshot 2026-12-19) + romantic pool for bollywood_romance (tracks heard on @whynotdeep reels, inspected 2026-12-19). Edit freely: title/artist/search/start_offset (seconds, null = loudest-window auto). Tracks are downloaded at render time via yt-dlp, never bundled. NOTE: downloaded licensed songs can draw Content ID claims/revenue sharing on YouTube and muting/blocks on Instagram/Facebook; EDIT_MUSIC=synth is the zero-claim option.","anime_ranking":[{"artist":"ATLXS","search":"ATLXS PASSO BEM SOLTO slowed","start_offset":null,"title":"PASSO BEM SOLTO (Slowed)"},{"artist":"tienanh109, HDN","search":"X-COOL instrumental ultra slowed tienanh109","start_offset":null,"title":"X-COOL! (Instrumental - Ultra Slowed)"},{"artist":"NTLXS?, ?VLNS?","search":"MONTAGEM POLYCHROME slowed","start_offset":null,"title":"MONTAGEM POLYCHROME (Slowed)"},{"artist":"WUYS, KIT","search":"MONTAGEM ZORA WUYS KIT","start_offset":null,"title":"MONTAGEM ZORA"}],"bollywood_romance":[{"artist":"Vishal Mishra","search":"Janiye Vishal Mishra official audio","start_offset":null,"title":"Janiye"},{"artist":"Navjot Ahuja","search":"Khat Navjot Ahuja official audio","start_offset":null,"title":"Khat"},{"artist":"Shaan","search":"Saawariya Shaan official audio","start_offset":null,"title":"Saawariya"},{"artist":"Anuv Jain","search":"Arz Kiya Hai Anuv Jain official audio","start_offset":null,"title":"Arz Kiya Hai"},{"artist":"Arijit Singh","search":"Pal Pal Dil Ke Paas Arijit Singh official audio","start_offset":null,"title":"Pal Pal Dil Ke Paas"},{"artist":"","search":"Mohini romantic song official audio","start_offset":null,"title":"Mohini"}],"marvel_beatsync":[{"artist":"JMSN","search":"JMSN Love Me official audio","start_offset":null,"title":"Love Me"},{"artist":"Spice, Shaggy","search":"Spice Shaggy Go Down Deh official audio","start_offset":null,"title":"Go Down Deh"},{"artist":"WUYS, KIT","search":"MONTAGEM ZORA WUYS KIT","start_offset":null,"title":"MONTAGEM ZORA"}],"positive_villain":[{"artist":"JMSN","search":"JMSN Love Me official audio","start_offset":null,"title":"Love Me"},{"artist":"ATLXS","search":"ATLXS PASSO BEM SOLTO slowed","start_offset":null,"title":"PASSO BEM SOLTO (Slowed)"}]}
+{
+ "_comment": "Trending Shorts Sounds pool (Bharat screenshot 2026-12-19) + romantic pool for bollywood_romance (tracks heard on @whynotdeep reels, inspected 2026-12-19). Edit freely: title/artist/search/start_offset (seconds, null = loudest-window auto). Tracks are downloaded at render time via yt-dlp, never bundled. NOTE: downloaded licensed songs can draw Content ID claims/revenue sharing on YouTube and muting/blocks on Instagram/Facebook; EDIT_MUSIC=synth is the zero-claim option.",
+ "anime_ranking": [
+  {
+   "artist": "ATLXS",
+   "search": "ATLXS PASSO BEM SOLTO slowed",
+   "start_offset": null,
+   "title": "PASSO BEM SOLTO (Slowed)"
+  },
+  {
+   "artist": "tienanh109, HDN",
+   "search": "X-COOL instrumental ultra slowed tienanh109",
+   "start_offset": null,
+   "title": "X-COOL! (Instrumental - Ultra Slowed)"
+  },
+  {
+   "artist": "NTLXS?, ?VLNS?",
+   "search": "MONTAGEM POLYCHROME slowed",
+   "start_offset": null,
+   "title": "MONTAGEM POLYCHROME (Slowed)"
+  },
+  {
+   "artist": "WUYS, KIT",
+   "search": "MONTAGEM ZORA WUYS KIT",
+   "start_offset": null,
+   "title": "MONTAGEM ZORA"
+  }
+ ],
+ "bollywood_romance": [
+  {
+   "artist": "Vishal Mishra",
+   "search": "Janiye Vishal Mishra official audio",
+   "start_offset": null,
+   "title": "Janiye"
+  },
+  {
+   "artist": "Navjot Ahuja",
+   "search": "Khat Navjot Ahuja official audio",
+   "start_offset": null,
+   "title": "Khat"
+  },
+  {
+   "artist": "Shaan",
+   "search": "Saawariya Shaan official audio",
+   "start_offset": null,
+   "title": "Saawariya"
+  },
+  {
+   "artist": "Anuv Jain",
+   "search": "Arz Kiya Hai Anuv Jain official audio",
+   "start_offset": null,
+   "title": "Arz Kiya Hai"
+  },
+  {
+   "artist": "Arijit Singh",
+   "search": "Pal Pal Dil Ke Paas Arijit Singh official audio",
+   "start_offset": null,
+   "title": "Pal Pal Dil Ke Paas"
+  },
+  {
+   "artist": "",
+   "search": "Mohini romantic song official audio",
+   "start_offset": null,
+   "title": "Mohini"
+  }
+ ],
+ "marvel_beatsync": [
+  {
+   "artist": "JMSN",
+   "search": "JMSN Love Me official audio",
+   "start_offset": null,
+   "title": "Love Me"
+  },
+  {
+   "artist": "Spice, Shaggy",
+   "search": "Spice Shaggy Go Down Deh official audio",
+   "start_offset": null,
+   "title": "Go Down Deh"
+  },
+  {
+   "artist": "WUYS, KIT",
+   "search": "MONTAGEM ZORA WUYS KIT",
+   "start_offset": null,
+   "title": "MONTAGEM ZORA"
+  }
+ ],
+ "positive_villain": [
+  {
+   "artist": "JMSN",
+   "search": "JMSN Love Me official audio",
+   "start_offset": null,
+   "title": "Love Me"
+  },
+  {
+   "artist": "ATLXS",
+   "search": "ATLXS PASSO BEM SOLTO slowed",
+   "start_offset": null,
+   "title": "PASSO BEM SOLTO (Slowed)"
+  }
+ ],
+ "hindi_meme_cartoon": [
+  {
+   "title": "Funny Meme Background Music",
+   "artist": "",
+   "search": "funny meme background music no copyright",
+   "start_offset": null
+  },
+  {
+   "title": "Sad Violin Meme Sound",
+   "artist": "",
+   "search": "sad violin meme sound effect",
+   "start_offset": null
+  },
+  {
+   "title": "Vine Boom Sound Effect",
+   "artist": "",
+   "search": "vine boom sound effect",
+   "start_offset": null
+  },
+  {
+   "title": "Record Scratch Sound Effect",
+   "artist": "",
+   "search": "record scratch sound effect meme",
+   "start_offset": null
+  }
+ ]
+}
