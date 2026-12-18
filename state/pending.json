@@ -79,5 +79,29 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797630501
+ },
+ "pa58d62bcb789facb": {
+  "title": "In This Town, Secrets Sing 🎶",
+  "desc": "A kid discovers a deadly rule: hidden secrets burst into lethal notes. #roblox #viral #shorts #story\n\n#shorts #story #animation",
+  "tags": [
+   "roblox",
+   "shorts",
+   "story",
+   "animation"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-pa58d62bcb789facb/out.mp4",
+  "tag": "pending-pa58d62bcb789facb",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797633515
  }
 }
