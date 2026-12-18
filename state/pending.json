@@ -54,5 +54,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797630356
+ },
+ "p966cb94ac6f50ef7": {
+  "title": "Vulture Was Just a Hardworking Family Man",
+  "desc": "Vulture Was Just a Hardworking Family Man. Comedy reframing with AI narration. Clips: Marvel official trailers/scenes, short segments. #marvel #mcu #villain #shorts\nMusic: PASSO BEM SOLTO (Slowed) - ATLXS (trending Shorts sound)\n\n#shorts #story #animation",
+  "tags": [
+   "marvel",
+   "mcu",
+   "vulture",
+   "villain",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-p966cb94ac6f50ef7/out.mp4",
+  "tag": "pending-p966cb94ac6f50ef7",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797630501
  }
 }
