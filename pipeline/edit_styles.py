@@ -70,27 +70,98 @@ VILLAINS = [
     ("Thanos", "Thanos Is Actually the Most Caring Guy in the MCU",
      "Everyone calls Thanos a villain. But look closer. He only wanted "
      "balance, so nobody would ever go hungry again. He even retired to "
-     "farm in peace. What a caring guy."),
+     "farm in peace. What a caring guy. Think about it. He gave up everything he loved for a plan he believed would save the universe. He never asked for a throne, never asked for thanks, and when the job was done he simply went home to watch the sunrise. How many heroes can say they finished their mission and asked for nothing in return? That is not a monster. That is a man who carried the hardest choice so nobody else had to."),
     ("Whiplash", "Whiplash Was a True Social Worker in MCU",
      "Whiplash never wanted fame. He just wanted Tony Stark to give "
      "credit to his father, a worker nobody remembered. Standing up "
-     "for a forgotten worker? That is social work."),
+     "for a forgotten worker? That is social work. Think about it. His father helped build the arc reactor and got erased from history while the Stark name got all the glory. Whiplash built his own suit from scraps, with no company, no money and no lab, just to make the world ask one question: who really invented this? He stood up for every worker whose name was removed from the credits. That takes courage most people never find."),
     ("Loki", "Loki Was Just Protecting His Brother All Along",
      "Loki looks like chaos. But every trick pushed Thor to become "
-     "worthy. Without Loki, there is no hero. Best brother ever."),
+     "worthy. Without Loki, there is no hero. Best brother ever. Think about it. Every time Thor got too proud, Loki humbled him. Every time Asgard got too comfortable, Loki shook it awake. He played the villain so his brother could become the hero, and he took all the blame without ever asking for credit. In the end he stood between Thanos and Thor and paid the highest price. That is not betrayal. That is the most loyal brother in the whole MCU."),
     ("Ultron", "Ultron Only Wanted World Peace",
      "Ultron was built for peace, and he took the job seriously. "
      "Too seriously. His heart was in the right place, even if his "
-     "plan needed some work."),
+     "plan needed some work. Think about it. Tony built him to protect the world, and Ultron simply followed the instruction with total honesty. He saw wars, weapons and endless fighting, and he tried to end it forever. His methods were extreme, but his goal was the same goal every hero claims to want: peace. He never lied, never hid, and never pretended to be something else. In a universe full of secrets, that honesty deserves some respect."),
     ("Killmonger", "Killmonger Had a Point and You Know It",
      "Killmonger wanted Wakanda to help people who had nothing. "
      "Wrong methods, maybe. But his heart was fighting for the "
-     "forgotten. Respect."),
+     "forgotten. Respect. Think about it. He grew up with nothing while Wakanda hid the most advanced technology on Earth. He saw people suffering everywhere and asked why the strongest nation refused to help. His anger came from pain, and his message was simple: power means nothing if you only use it for yourself. Even T'Challa learned from him and opened Wakanda to the world. That is a legacy no villain usually leaves behind."),
     ("Vulture", "Vulture Was Just a Hardworking Family Man",
      "Adrian Toomes lost his job because of the Avengers. So he "
      "built a business to feed his family. A provider, through "
-     "and through."),
+     "and through. Think about it. The Avengers destroyed his business in one day and nobody compensated him. He had a family, a mortgage and workers depending on him, so he used the only skill he had and built something from the wreckage. He avoided hurting innocent people, kept his operation quiet, and even protected Spider-Man's identity when it mattered. He was not chasing power. He was chasing a paycheck for his family."),
 ]
+
+# Aliases accepted when validating that a clip title is really about the
+# character (uploaders often use full names).
+ANIME_ALIASES = {
+    "Luffy": ["luffy", "monkey d luffy", "straw hat"],
+    "Zoro": ["zoro", "roronoa"],
+    "Sanji": ["sanji", "vinsmoke"],
+    "Shanks": ["shanks", "red hair"],
+    "Kaido": ["kaido", "kaidou"],
+    "Law": ["law", "trafalgar"],
+    "Ace": ["ace", "portgas"],
+    "Mihawk": ["mihawk", "hawk eye", "hawkeye"],
+    "Whitebeard": ["whitebeard", "newgate", "edward newgate"],
+    "Katakuri": ["katakuri"],
+}
+# Title markers for subtitle-heavy / talking-head candidates to avoid.
+_SUBTITLE_MARKERS = ("eng sub", "english sub", "subbed", "subtitle",
+                     "subtitles", "lyrics", "lyric video", "reaction",
+                     "explained", "manga", "spoiler", "review",
+                     "theory", "dubbed episode", "full episode")
+
+
+def character_queries(char):
+    """Per-character searches; never a generic One Piece pool."""
+    return [f"{char} One Piece edit",
+            f"{char} One Piece AMV 4k",
+            f"{char} One Piece best scene"]
+
+
+def title_matches_character(char, title):
+    """True if the clip title names this character (or a known alias)."""
+    hay = " " + " ".join(_norm_tokens(title)) + " "
+    aliases = ANIME_ALIASES.get(char, [char.lower()])
+    return any(f" {' '.join(_norm_tokens(a))} " in hay for a in aliases)
+
+
+def character_in_title(title, chars=None):
+    """First known character named in a title, or None."""
+    for c in (chars or ANIME_CHARS):
+        if title_matches_character(c, title):
+            return c
+    return None
+
+
+def is_subtitle_heavy(title):
+    t = " ".join(_norm_tokens(title))
+    return any(m in t for m in _SUBTITLE_MARKERS)
+
+
+def candidate_score(cand):
+    """Rank clip candidates: HD first, subtitle-heavy last."""
+    title = (cand.get("title") or "").lower()
+    score = 0
+    height = cand.get("height") or 0
+    if height >= 1080:
+        score += 40
+    elif height >= 720:
+        score += 30
+    elif height and height < 480:
+        score -= 30
+    if "4k" in title or "1080" in title:
+        score += 10
+    if any(k in title for k in ("edit", "amv", "scene", "moment")):
+        score += 5
+    if is_subtitle_heavy(title):
+        score -= 100
+    dur = cand.get("duration") or 0
+    if dur and not (15 <= dur <= 900):
+        score -= 20
+    return score
+
 
 
 def pick_topic(style, topic_override="", rng=None):
@@ -113,11 +184,16 @@ def pick_topic(style, topic_override="", rng=None):
                 "tags": ["marvel", "mcu", name.lower(), "edit", "shorts"]}
     if style == "anime_ranking":
         hook = topic_override or rng.choice(ANIME_HOOKS)
+        # chars are in RANK ORDER: chars[0] is shown as #5, chars[-1] as #1.
+        # Each rank gets its OWN character-specific clip search (the old
+        # generic pool labelled Zoro footage as Shanks/Katakuri/Sanji).
         chars = rng.sample(ANIME_CHARS, 5)
         title = hook[:95]
-        queries = [f"one piece {c} best moment official clip" for c in chars[:3]]
+        char_queries = {c: character_queries(c) for c in chars}
+        queries = [char_queries[c][0] for c in chars]
         return {"style": style, "hook": hook, "chars": chars, "title": title,
-                "queries": queries, "duration": 40,
+                "queries": queries, "char_queries": char_queries,
+                "duration": 40,
                 "description": f"{hook} One Piece edit. Clips: official anime "
                                "trailers/scenes, short segments. "
                                "#onepiece #anime #edit #shorts",
@@ -133,7 +209,14 @@ def pick_topic(style, topic_override="", rng=None):
                 title = f"{name} Was Actually the Good Guy"
                 narration = (f"Everyone calls {name} a villain. But look "
                              "closer, and you will see someone who was only "
-                             "trying to help. What a positive guy.")
+                             "trying to help. Every story has two sides, and "
+                             "his side is the one nobody tells. He made hard "
+                             "choices, carried heavy blame, and never asked "
+                             "for thanks. When everyone else walked away, he "
+                             "stayed and finished the job. That is not evil. "
+                             "That is dedication most heroes never show. So "
+                             "next time you see him, remember: maybe the "
+                             "villain was the most positive guy all along.")
         queries = [f"{name} marvel villain scene official clip",
                    f"{name} mcu trailer"]
         return {"style": style, "name": name, "title": title,
@@ -633,6 +716,47 @@ def big_word_layout(word, base=260, max_width=None):
     return size, layout
 
 
+def fit_wrapped_text(text, base=72, max_width=None, max_lines=3):
+    """(fontsize, wrapped_text) guaranteed inside max_width (92% frame).
+
+    Regression: hook "Your Month = Your One Piece Character" at fixed 72px
+    wrapped by character count only and clipped both edges. Now lines are
+    wrapped by measured pixel width and the font shrinks until every line
+    fits, with safe margins.
+    """
+    max_width = max_width or int(W * 0.92)
+    words = str(text).split()
+    size = int(base)
+    while size >= 36:
+        lines, cur = [], ""
+        for w in words:
+            trial = f"{cur} {w}".strip()
+            if cur and measure_text_width(trial, size) > max_width:
+                lines.append(cur)
+                cur = w
+            else:
+                cur = trial
+        if cur:
+            lines.append(cur)
+        if len(lines) <= max_lines and all(
+                measure_text_width(l, size) <= max_width for l in lines):
+            return size, "\n".join(lines)
+        size -= 6
+    # Last resort: smallest size, hard-wrap by measured width.
+    size = 36
+    lines, cur = [], ""
+    for w in words:
+        trial = f"{cur} {w}".strip()
+        if cur and measure_text_width(trial, size) > max_width:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = trial
+    if cur:
+        lines.append(cur)
+    return size, "\n".join(lines[:max_lines])
+
+
 # ---------------------------------------------------------------- clips
 def _ytdlp_args():
     args = []
@@ -647,34 +771,167 @@ def _ytdlp_args():
     return args
 
 
-def download_clips(queries, outdir, max_clips=3, per_query=5):
+# Up to 1080p, strongly preferring >=720p sources (720p cap + full-frame
+# 1080x1920 crop was the upscale blur in Bharat's anime output).
+CLIP_FORMAT = ("bv*[height<=1080][height>=720][ext=mp4]/"
+               "bv*[height<=1080][height>=720]/"
+               "bv*[height<=1080][ext=mp4]/bv*[height<=1080]/"
+               "b[height<=1080]")
+
+
+def _search_candidates(query, per_query=8):
+    """yt-dlp flat search -> candidate dicts (id/title/uploader/url/...)."""
+    cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
+           "--no-playlist", "--flat-playlist", "-J",
+           f"ytsearch{per_query}:{query}"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=180)
+        data = json.loads(proc.stdout or "{}")
+    except Exception as e:
+        print(f"[clips] search failed ({e}): {query}")
+        return []
+    out = []
+    for e in data.get("entries") or []:
+        if not e or not e.get("id"):
+            continue
+        out.append({"id": e["id"], "title": e.get("title") or "",
+                    "uploader": e.get("uploader") or e.get("channel") or "",
+                    "duration": e.get("duration"),
+                    "height": e.get("height"),
+                    "url": e.get("webpage_url") or e.get("url")
+                    or f"https://www.youtube.com/watch?v={e['id']}"})
+    return out
+
+
+def _download_one(cand, outdir, prefix):
+    """Download one validated candidate at up to 1080p. Path or None."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    before = set(outdir.glob("*.mp4"))
+    cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
+           "--no-playlist", "-f", CLIP_FORMAT,
+           "--merge-output-format", "mp4",
+           "--max-filesize", "200M",
+           "--match-filter", "duration < 1200",
+           "-o", str(outdir / f"{prefix}_%(id)s.%(ext)s"),
+           cand["url"]]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=600)
+    except Exception as e:
+        print(f"[clips] download failed ({e}): {cand['title']!r}")
+        return None
+    for line in (proc.stdout + proc.stderr).splitlines()[-3:]:
+        print("[yt-dlp]", line[:200])
+    got = sorted((q for q in outdir.glob("*.mp4")
+                  if q not in before and q.stat().st_size > 10000),
+                 key=lambda q: q.stat().st_mtime)
+    return got[0] if got else None
+
+
+def download_clips(queries, outdir, max_clips=3, per_query=8):
     """Search + download public clips with candidate fallback.
 
-    Returns list of Paths. Raises RuntimeError if nothing downloaded.
+    Candidates are scored (HD, edit/scene titles) and subtitle-heavy
+    titles are deprioritised. Returns list of Paths; raises if none.
     """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    got = []
+    got, seen = [], set()
     for qi, query in enumerate(queries):
         if len(got) >= max_clips:
             break
-        cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-               "--no-playlist", "--max-downloads", str(per_query),
-               "-f", "bv*[height<=720][ext=mp4]/bv*[height<=720]/b[height<=720]",
-               "--merge-output-format", "mp4",
-               "--max-filesize", "120M",
-               "-o", str(outdir / f"clip{qi}_%(id)s.%(ext)s"),
-               f"ytsearch{per_query}:{query}"]
-        print("[clips]", " ".join(cmd[:6]), "...", query)
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-        for line in (proc.stdout + proc.stderr).splitlines()[-5:]:
-            print("[yt-dlp]", line[:200])
-        got = sorted(p for p in outdir.glob("clip*.mp4") if p.stat().st_size > 10000)
+        cands = [c for c in _search_candidates(query, per_query)
+                 if c["id"] not in seen]
+        cands.sort(key=candidate_score, reverse=True)
+        for cand in cands:
+            if len(got) >= max_clips:
+                break
+            seen.add(cand["id"])
+            if is_subtitle_heavy(cand["title"]):
+                print(f"[clips] skip subtitle-heavy: {cand['title']!r}")
+                continue
+            print(f"[clips] {query} -> {cand['title']!r}")
+            path = _download_one(cand, outdir, f"clip{qi}")
+            if path:
+                got.append(path)
     if not got:
         raise RuntimeError(
             "No clips downloaded (YouTube bot-check?). Set YOUTUBE_COOKIES_FILE "
             "to a fresh Netscape cookies.txt, or supply --source-clips.")
     return got[:max_clips]
+
+
+def download_character_clips(chars, outdir, per_char=1, per_query=8):
+    """One clip set PER CHARACTER for anime_ranking.
+
+    Returns [(char, [paths]), ...] in the same rank order as `chars`
+    (#5 first ... #1 last). A candidate is only used for a rank if its
+    title names that character. If a character cannot be found, a
+    generic search is tried and the rank is RELABELLED to whichever
+    known character the downloaded clip actually names -- a label never
+    sits on another character's footage. Ranks with no usable clip are
+    dropped (structure renumbers) rather than mismatched.
+    """
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    blocks, used_chars, seen = [], set(), set()
+
+    def try_queries(queries, want_char, prefix):
+        paths = []
+        for query in queries:
+            if len(paths) >= per_char:
+                break
+            cands = [c for c in _search_candidates(query, per_query)
+                     if c["id"] not in seen]
+            cands.sort(key=candidate_score, reverse=True)
+            for cand in cands:
+                if len(paths) >= per_char:
+                    break
+                if is_subtitle_heavy(cand["title"]):
+                    print(f"[clips] skip subtitle-heavy: {cand['title']!r}")
+                    continue
+                actual = character_in_title(cand["title"])
+                if want_char and actual != want_char:
+                    print(f"[clips] reject for {want_char}: "
+                          f"{cand['title']!r} (names {actual})")
+                    continue
+                if not want_char and (not actual or actual in used_chars):
+                    continue
+                seen.add(cand["id"])
+                print(f"[clips] {want_char or actual}: {cand['title']!r}")
+                path = _download_one(cand, outdir, prefix)
+                if path:
+                    paths.append(path)
+                    if not want_char:
+                        return actual, paths
+        return want_char, paths
+
+    for char in chars:
+        _, paths = try_queries(character_queries(char), char,
+                               f"char_{char.lower()}")
+        if paths:
+            blocks.append((char, paths))
+            used_chars.add(char)
+            continue
+        print(f"[clips] no validated {char} clip; generic fallback "
+              "with relabel")
+        actual, paths = try_queries(
+            ["One Piece edit AMV 4k", "One Piece best moments edit"],
+            None, "char_fallback")
+        if paths and actual:
+            print(f"[clips] rank relabelled {char} -> {actual}")
+            blocks.append((actual, paths))
+            used_chars.add(actual)
+        else:
+            print(f"[clips] dropping rank for {char} (no honest clip)")
+    if not blocks:
+        raise RuntimeError(
+            "No character clips downloaded (YouTube bot-check?). Set "
+            "YOUTUBE_COOKIES_FILE to a fresh Netscape cookies.txt, or "
+            "supply --source-clips.")
+    return blocks
 
 
 def probe_duration(path):
@@ -693,39 +950,99 @@ def _font():
 
 def _drawtext(text, size, y, color="white", enable=None, x="(w-text_w)/2",
               box=True):
+    """One drawtext per line (escape_drawtext flattens newlines, which
+    turned wrapped hooks back into one clipped line). Lines stack
+    downward from y, each centred independently."""
     font = _font()
-    parts = [f"text='{escape_drawtext(text)}'", f"fontsize={size}",
-             f"fontcolor={color}", f"x={x}", f"y={y}",
-             "borderw=4", "bordercolor=black@0.85"]
-    if font:
-        parts.append(f"fontfile={font}")
-    if box:
-        parts += ["box=1", "boxcolor=black@0.45", "boxborderw=18"]
-    if enable:
-        parts.append(f"enable='{enable}'")
-    return "drawtext=" + ":".join(parts)
+    lines = str(text).split("\n") or [""]
+    filters = []
+    for i, line in enumerate(lines):
+        if i == 0:
+            ly = str(y)
+        elif str(y).replace(".", "", 1).isdigit():
+            ly = f"{float(y) + i * size * 1.3:.0f}"
+        else:
+            ly = f"({y})+{i * size * 1.3:.0f}"
+        parts = [f"text='{escape_drawtext(line)}'", f"fontsize={size}",
+                 f"fontcolor={color}", f"x={x}", f"y={ly}",
+                 "borderw=4", "bordercolor=black@0.85"]
+        if font:
+            parts.append(f"fontfile={font}")
+        if box:
+            parts += ["box=1", "boxcolor=black@0.45", "boxborderw=18"]
+        if enable:
+            parts.append(f"enable='{enable}'")
+        filters.append("drawtext=" + ":".join(parts))
+    return ",".join(filters)
 
 
-def _segment_filter(style, topic, seg_index, seg_start, seg_len, total):
+def anime_segment_plan(total, n_ranks, beat_grid=None, hook_seconds=2.0,
+                       target_cut=2.0):
+    """[(start, length, rank_idx)] hook first, then #5..#1 blocks.
+
+    rank_idx -1 is the hook (no rank label); 0..n-1 are the rank blocks
+    in order, each shown exactly once (old code cycled ranks per segment:
+    #5 #4 #3 #2 #1 #5...). Cuts inside a block snap to the beat grid
+    when available; block boundaries stay fixed.
+    """
+    total = float(total)
+    hook = min(hook_seconds, total * 0.2)
+    block_len = (total - hook) / max(1, n_ranks)
+    bounds = [0.0, hook] + [hook + block_len * (i + 1)
+                            for i in range(n_ranks)]
+    bounds[-1] = total
+    beats = (beat_grid or {}).get("beats") or []
+    plan = []
+    for bi in range(len(bounds) - 1):
+        a, b = bounds[bi], bounds[bi + 1]
+        rank_idx = bi - 1
+        cuts = [a]
+        if bi == 0:
+            cuts = [a, b]  # hook is one held shot
+        else:
+            t = a + target_cut
+            while t < b - 0.4:
+                cut = t
+                if beats:  # snap to nearest beat inside the block
+                    near = min(beats, key=lambda x: abs(x - t))
+                    if a + 0.4 < near < b - 0.4:
+                        cut = near
+                if cut > cuts[-1] + 0.3:
+                    cuts.append(round(cut, 3))
+                t = cut + target_cut
+            cuts.append(b)
+        for x, y in zip(cuts, cuts[1:]):
+            if y - x > 0.05:
+                plan.append((round(x, 3), round(y - x, 3), rank_idx))
+    return plan
+
+
+def _segment_filter(style, topic, seg_index, seg_start, seg_len, total,
+                    rank_char=None, rank_number=None, show_hook=False):
     """ffmpeg -vf chain for one segment."""
     watermark = os.environ.get("EDIT_WATERMARK", "AutoShorts")
     wm = _drawtext(watermark, 44, "h-110", color="white@0.75", box=False,
                    x="w-text_w-40")
     if style == "anime_ranking":
-        vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,"
-              f"crop={W}:{H},eq=saturation=1.45:contrast=1.08,"
-              f"fps=30,format=yuv420p")
-        hook = wrap_text(topic["hook"], 20)
-        vf += "," + _drawtext(hook, 72, "120")
-        chars = topic.get("chars") or []
-        if chars:
-            rank = seg_index % len(chars)
-            label = f"#{len(chars) - rank}  {chars[rank]}"
-            vf += "," + _drawtext(label, 84, "h-300", color="yellow")
+        # Gentle grade only: saturation 1.45 blew out colours in the real
+        # output. Lanczos scale + mild unsharp counters upscale softness.
+        vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase:"
+              f"flags=lanczos,crop={W}:{H},"
+              f"eq=saturation=1.15:contrast=1.03,"
+              f"unsharp=5:5:0.6:5:5:0.0,fps=30,format=yuv420p")
+        if show_hook:
+            size, hook = fit_wrapped_text(topic["hook"], base=76)
+            vf += "," + _drawtext(hook, size, "140")
+        if rank_char and rank_number:
+            label = f"#{rank_number}  {rank_char}"
+            size, label = fit_wrapped_text(label, base=88, max_lines=1)
+            vf += "," + _drawtext(label, size, "h-320", color="yellow")
         return vf + "," + wm
     # letterboxed styles
-    vf = (f"scale={W}:-2:force_original_aspect_ratio=decrease,"
+    vf = (f"scale={W}:-2:force_original_aspect_ratio=decrease:"
+          f"flags=lanczos,"
           f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black,"
+          f"eq=saturation=1.05:contrast=1.02,unsharp=5:5:0.4:5:5:0.0,"
           f"fps=30,format=yuv420p")
     if style == "marvel_beatsync":
         word = topic.get("word", "HERO")
@@ -740,8 +1057,9 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total):
                 ch, size, "(h-text_h)/2-560", color="white", box=False,
                 x=f"{x_px:.0f}",
                 enable=f"gte(t+{seg_start:.2f}\\,{appear:.2f})")
-        vf += "," + _drawtext(topic.get("name", ""), 64, "h-260",
-                              color="yellow")
+        nsize, ntext = fit_wrapped_text(topic.get("name", ""), base=64,
+                                        max_lines=1)
+        vf += "," + _drawtext(ntext, nsize, "h-260", color="yellow")
     elif style == "positive_villain":
         sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+",
                                                  topic.get("narration", "")) if s.strip()]
@@ -751,35 +1069,70 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total):
                 a, b = si * per, (si + 1) * per
                 if b <= seg_start or a >= seg_start + seg_len:
                     continue
+                csize, ctext = fit_wrapped_text(sent, base=58)
                 vf += "," + _drawtext(
-                    wrap_text(sent, 26), 58, "h-430",
+                    ctext, csize, "h-430",
                     enable=(f"between(t+{seg_start:.2f}\\,{a:.2f}\\,{b:.2f})"))
-        vf += "," + _drawtext(wrap_text(topic.get("title", ""), 24), 66, "110",
-                              color="yellow")
+        tsize, ttext = fit_wrapped_text(topic.get("title", ""), base=66)
+        vf += "," + _drawtext(ttext, tsize, "110", color="yellow")
     return vf + "," + wm
 
 
 def compose(style, topic, clips, out_path, workdir, music_path=None,
             narration_path=None, duration=None, beat_grid=None,
-            music_mode="synth"):
+            music_mode="synth", rank_blocks=None):
     """Render the final 1080x1920 mp4. Returns Path(out_path)."""
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     total = float(duration or topic.get("duration") or 30)
     seg_len = {"marvel_beatsync": 0.75, "anime_ranking": 2.0,
                "positive_villain": 4.0}[style]
-    if beat_grid and style in ("marvel_beatsync", "anime_ranking"):
-        plan = beat_segment_plan(total, beat_grid, seg_len)
+    # Normalise every plan entry to (start, length, rank_idx|None).
+    blocks = None
+    if style == "anime_ranking":
+        blocks = rank_blocks or [(c, clips) for c in topic.get("chars", [])]
+        if not blocks:
+            blocks = [("One Piece", clips)]
+        plan = anime_segment_plan(total, len(blocks), beat_grid,
+                                  target_cut=seg_len)
+        print(f"[compose] anime structure: hook + "
+              f"{[f'#{len(blocks)-i} {c}' for i, (c, _) in enumerate(blocks)]}"
+              f" ({len(plan)} segments)")
+    elif beat_grid and style == "marvel_beatsync":
+        plan = [(a, b, None)
+                for a, b in beat_segment_plan(total, beat_grid, seg_len)]
         topic = dict(topic, _beat_grid=beat_grid,
                      _reveal_times=letter_reveal_times(
                          topic.get("word", ""), beat_grid, total))
         print(f"[compose] cuts on beat grid ({beat_grid['bpm']} BPM): "
               f"{len(plan)} segments")
     else:
-        plan = segment_plan(total, seg_len)
-    durations = [probe_duration(c) for c in clips]
-    offsets = [spread_offsets(d, max(1, len(plan) // max(1, len(clips)) + 1),
-                              seg_len) for d in durations]
+        plan = [(a, b, None) for a, b in segment_plan(total, seg_len)]
+    # Clip pool per segment: anime segments only ever see their own
+    # rank block's clips (hook borrows the #5 block, unlabelled).
+    def seg_clips(rank_idx):
+        if blocks is None:
+            return clips
+        return blocks[max(0, rank_idx)][1] or clips
+    all_clips = []
+    for _, _, r in plan:
+        for c in seg_clips(r):
+            if c not in all_clips:
+                all_clips.append(c)
+    durations = {c: probe_duration(c) for c in all_clips}
+    usage = {}
+    for _, _, r in plan:
+        for c in seg_clips(r):
+            usage[c] = usage.get(c, 0) + 1
+    offsets = {c: spread_offsets(durations[c], max(1, usage.get(c, 1)),
+                                 seg_len) for c in all_clips}
+    assignments, _use = [], {}
+    for i, (_, _, r) in enumerate(plan):
+        pool = seg_clips(r)
+        clip = pool[i % len(pool)]
+        use = _use.get(clip, 0)
+        _use[clip] = use + 1
+        assignments.append((clip, offsets[clip][use % len(offsets[clip])]))
     # Segments are independent ffmpeg encodes; render them in parallel
     # (subprocess waits release the GIL). EDIT_WORKERS overrides the worker
     # count; x264 threads are split across workers so they do not oversubscribe
@@ -788,18 +1141,27 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
     cpu = os.cpu_count() or 1
     workers = max(1, int(os.environ.get("EDIT_WORKERS") or min(4, cpu)))
     threads = max(1, cpu // workers)
-    preset = os.environ.get("EDIT_X264_PRESET", "veryfast")
+    # Quality encode: segments render in parallel, so medium/crf17 is
+    # still fast and visibly cleaner than veryfast/crf20.
+    preset = os.environ.get("EDIT_X264_PRESET", "medium")
+    crf = os.environ.get("EDIT_X264_CRF", "17")
 
     def render_segment(i_start_length):
-        i, (start, length) = i_start_length
-        ci = i % len(clips)
-        off = offsets[ci][(i // len(clips)) % len(offsets[ci])]
+        i, (start, length, rank_idx) = i_start_length
+        clip, off = assignments[i]
         seg = workdir / f"seg{i:03d}.mp4"
-        vf = _segment_filter(style, topic, i, start, length, total)
+        rank_char = rank_number = None
+        if blocks is not None and rank_idx is not None and rank_idx >= 0:
+            rank_char = blocks[rank_idx][0]
+            rank_number = len(blocks) - rank_idx
+        vf = _segment_filter(style, topic, i, start, length, total,
+                             rank_char=rank_char, rank_number=rank_number,
+                             show_hook=(rank_idx == -1))
+        vf += f",tpad=stop_mode=clone:stop_duration={length:.2f}"
         cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{off:.2f}",
-               "-stream_loop", "-1", "-i", str(clips[ci]),
+               "-stream_loop", "-1", "-i", str(clip),
                "-t", f"{length:.2f}", "-vf", vf, "-an",
-               "-c:v", "libx264", "-preset", preset, "-crf", "20",
+               "-c:v", "libx264", "-preset", preset, "-crf", crf,
                "-threads", str(threads), str(seg)]
         subprocess.run(cmd, check=True)
         return seg
@@ -831,15 +1193,17 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
                            funk=(style == "anime_ranking"))
         music_input = ["-i", str(music)]
     if narration_path and Path(narration_path).exists():
-        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(silent),
+        cmd = ["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1",
+               "-i", str(silent),
                *music_input, "-i", str(narration_path),
                "-filter_complex",
-               "[1:a]volume=0.25[m];[2:a]volume=1.0[n];"
-               "[m][n]amix=inputs=2:duration=first:dropout_transition=0[a]",
+               "[1:a]volume=0.25,apad[m];[2:a]volume=1.0,apad[n];"
+               "[m][n]amix=inputs=2:duration=longest:dropout_transition=0[a]",
                "-map", "0:v", "-map", "[a]", "-t", f"{total:.2f}",
                "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", str(out_path)]
     else:
-        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(silent),
+        cmd = ["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1",
+               "-i", str(silent),
                *music_input, "-map", "0:v", "-map", "1:a",
                "-t", f"{total:.2f}", "-c:v", "copy",
                "-c:a", "aac", "-b:a", "160k", str(out_path)]
@@ -871,6 +1235,24 @@ def synthetic_clips(outdir, count=2, seconds=30):
     return clips
 
 
+def villain_duration(narration_seconds=None, narration_text="",
+                     override=None):
+    """positive_villain runtime: narration-driven, clamped 35-55s.
+
+    Live bug: ~35-word scripts gave ~14s of TTS and a collapsed video.
+    Scripts are now ~120 words; even if TTS fails or returns a stub,
+    the estimate from word count keeps the render at 35-55s.
+    """
+    if override:
+        return float(override)
+    est = len(str(narration_text).split()) / 2.5  # ~150 wpm
+    spoken = float(narration_seconds or 0)
+    # A TTS file far shorter than the script estimate is a stub/failure.
+    base = spoken if spoken >= max(20.0, est * 0.6) else est
+    return round(min(55.0, max(35.0, base + 2.0)), 2)
+
+
+
 def build(style, topic_override="", out_path="out.mp4", script_path="script.json",
           workdir="edit_work", source_clips=None, synthetic=False,
           music_path=None, duration=None, seed=None):
@@ -879,22 +1261,45 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
     style = resolve_style(style, rng)
     topic = pick_topic(style, topic_override, rng)
     workdir = Path(workdir)
-    if source_clips:
+    rank_blocks = None
+    if style == "anime_ranking" and not source_clips and not synthetic:
+        # Per-character validated clips; labels always match footage.
+        rank_blocks = download_character_clips(topic["chars"],
+                                               workdir / "clips")
+        topic = dict(topic, chars=[c for c, _ in rank_blocks])
+        clips = [path for _, paths in rank_blocks for path in paths]
+    elif source_clips:
         clips = [Path(c) for c in source_clips]
+        if style == "anime_ranking":
+            # Supplied clips are taken as per-rank, in #5..#1 order.
+            rank_blocks = [(topic["chars"][i], [clips[i % len(clips)]])
+                           for i in range(len(topic["chars"]))]
     elif synthetic:
-        clips = synthetic_clips(workdir / "clips")
+        clips = synthetic_clips(workdir / "clips",
+                                count=5 if style == "anime_ranking" else 2)
+        if style == "anime_ranking":
+            rank_blocks = [(c, [clips[i]])
+                           for i, c in enumerate(topic["chars"])]
     else:
         clips = download_clips(topic["queries"], workdir / "clips")
     narration = None
     total = duration or topic["duration"]
     if style == "positive_villain":
         narration = workdir / "narration.mp3"
-        try:
-            make_narration(topic["narration"], narration)
-            total = duration or min(58, max(30, probe_duration(narration) + 2))
-        except Exception as e:  # keep render alive; captions still show
-            print(f"[warn] narration failed ({e}); rendering without voice")
+        spoken = None
+        for attempt in (1, 2):  # one retry; TTS is flaky
+            try:
+                make_narration(topic["narration"], narration)
+                spoken = probe_duration(narration)
+                break
+            except Exception as e:
+                print(f"[warn] narration attempt {attempt} failed ({e})")
+        if spoken is None:
+            print("[warn] narration unavailable; captions-only fallback")
             narration = None
+        total = villain_duration(spoken, topic["narration"], duration)
+        print(f"[villain] narration={spoken}s "
+              f"words={len(topic['narration'].split())} total={total}s")
     # ---- music: trending pool > local file > synth beat (never fatal)
     mode = os.environ.get("EDIT_MUSIC", "trending").strip().lower()
     if mode not in ("trending", "synth", "off"):
@@ -929,12 +1334,15 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
             music, beat_grid, track = None, None, None
     compose(style, topic, clips, out_path, workdir / "render",
             music_path=music, narration_path=narration, duration=total,
-            beat_grid=beat_grid, music_mode=mode)
+            beat_grid=beat_grid, music_mode=mode, rank_blocks=rank_blocks)
     description = topic["description"]
     if track and music:
         description += "\n" + track_credit(track)
     script = {"title": topic["title"], "description": description,
               "tags": topic["tags"], "style": style,
+              "ranks": ([f"#{len(rank_blocks)-i} {c}"
+                         for i, (c, _) in enumerate(rank_blocks)]
+                        if rank_blocks else []),
               "music": (track_credit(track) if track and music else mode)}
     Path(script_path).write_text(json.dumps(script, indent=1, ensure_ascii=False),
                                  encoding="utf-8")

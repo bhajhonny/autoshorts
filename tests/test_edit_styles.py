@@ -216,3 +216,187 @@ class TestMusicMatching(unittest.TestCase):
                 mock.patch.object(es, "_music_candidates",
                                   return_value=cands):
             self.assertIsNone(es.download_music(track, d))
+
+
+class TestAnimeRankingFix(unittest.TestCase):
+    """Bharat's real output: clipped hook, mismatched/cycling ranks,
+    blown saturation, blurry upscale, burned subtitles."""
+
+    def test_hook_autofit_inside_frame(self):
+        for hook in es.ANIME_HOOKS:
+            size, wrapped = es.fit_wrapped_text(hook, base=76)
+            for line in wrapped.splitlines():
+                self.assertLessEqual(es.measure_text_width(line, size),
+                                     es.W * 0.92 + 1, (hook, line))
+            self.assertLessEqual(len(wrapped.splitlines()), 3)
+
+    def test_rank_plan_sequential_no_cycling(self):
+        plan = es.anime_segment_plan(40, 5)
+        self.assertAlmostEqual(sum(l for _, l, _ in plan), 40, places=2)
+        ranks = [r for _, _, r in plan]
+        self.assertEqual(ranks[0], -1)               # hook first
+        self.assertAlmostEqual(plan[0][1], 2.0, places=2)
+        body = ranks[1:]
+        self.assertEqual(body, sorted(body))         # never cycles back
+        self.assertEqual(sorted(set(body)), [0, 1, 2, 3, 4])
+        # each rank block contiguous, roughly equal share
+        for r in range(5):
+            block = sum(l for _, l, x in plan if x == r)
+            self.assertAlmostEqual(block, 38 / 5, delta=0.1)
+
+    def test_rank_plan_beat_snapped_inside_blocks(self):
+        grid = {"bpm": 120.0, "interval": 0.5, "first_beat": 0.0,
+                "beats": [0.5 * i for i in range(80)]}
+        plan = es.anime_segment_plan(40, 5, grid)
+        self.assertEqual([r for _, _, r in plan][1:],
+                         sorted(r for _, _, r in plan[1:]))
+        self.assertAlmostEqual(sum(l for _, l, _ in plan), 40, places=2)
+
+    def test_character_validation(self):
+        self.assertTrue(es.title_matches_character(
+            "Zoro", "Roronoa Zoro vs King | One Piece Edit 4K"))
+        self.assertFalse(es.title_matches_character(
+            "Shanks", "Zoro best moments edit"))
+        self.assertEqual(es.character_in_title("Whitebeard edit AMV"),
+                         "Whitebeard")
+        self.assertEqual(es.character_in_title("Edward Newgate scene"),
+                         "Whitebeard")
+        self.assertIsNone(es.character_in_title("One Piece edit AMV"))
+
+    def test_subtitle_heavy_rejected_and_scored_down(self):
+        self.assertTrue(es.is_subtitle_heavy(
+            "One Piece Zoro scene eng sub"))
+        self.assertFalse(es.is_subtitle_heavy("Zoro Edit 4K AMV"))
+        hd = {"title": "Zoro Edit 4K", "height": 1080, "duration": 60}
+        sub = {"title": "Zoro scene eng sub", "height": 1080,
+               "duration": 60}
+        self.assertGreater(es.candidate_score(hd),
+                           es.candidate_score(sub))
+
+    def test_quality_settings(self):
+        self.assertIn("height<=1080", es.CLIP_FORMAT)
+        self.assertIn("height>=720", es.CLIP_FORMAT)
+        topic = es.pick_topic("anime_ranking", rng=random.Random(3))
+        vf = es._segment_filter("anime_ranking", topic, 0, 0.0, 2.0, 40,
+                                rank_char="Zoro", rank_number=4)
+        self.assertIn("saturation=1.15", vf)
+        self.assertNotIn("1.45", vf)
+        self.assertIn("unsharp", vf)
+        self.assertIn("lanczos", vf)
+        self.assertIn("#4 Zoro", vf)
+        hook_vf = es._segment_filter("anime_ranking", topic, 0, 0.0, 2.0,
+                                     40, show_hook=True)
+        self.assertNotIn("#", hook_vf.split("drawtext=")[-1])
+
+    def test_per_character_download_and_relabel(self):
+        import tempfile
+        from unittest import mock
+        chars = ["Shanks", "Zoro"]
+        searches = {
+            # Shanks search only returns Zoro footage -> must reject,
+            # then generic fallback relabels to the actual character.
+            "Shanks One Piece edit": [
+                {"id": "z1", "title": "Zoro Edit 4K", "uploader": "x",
+                 "url": "https://youtu.be/z1", "height": 1080,
+                 "duration": 60}],
+            "One Piece edit AMV 4k": [
+                {"id": "k1", "title": "Katakuri Edit AMV", "uploader": "x",
+                 "url": "https://youtu.be/k1", "height": 1080,
+                 "duration": 60}],
+            "Zoro One Piece edit": [
+                {"id": "z2", "title": "Zoro vs King Edit eng sub",
+                 "uploader": "x", "url": "https://youtu.be/z2",
+                 "height": 1080, "duration": 60},
+                {"id": "z3", "title": "Roronoa Zoro Edit 4K",
+                 "uploader": "x", "url": "https://youtu.be/z3",
+                 "height": 1080, "duration": 60}],
+        }
+        downloaded = []
+
+        def fake_search(query, per_query=8):
+            return searches.get(query, [])
+
+        def fake_download(cand, outdir, prefix):
+            downloaded.append(cand["id"])
+            path = os.path.join(str(outdir), f"{prefix}_{cand['id']}.mp4")
+            with open(path, "wb") as f:
+                f.write(b"x" * 20000)
+            from pathlib import Path
+            return Path(path)
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(es, "_search_candidates", fake_search), \
+                mock.patch.object(es, "_download_one", fake_download):
+            blocks = es.download_character_clips(chars, d)
+        self.assertEqual([c for c, _ in blocks], ["Katakuri", "Zoro"])
+        self.assertNotIn("z1", downloaded)   # mismatched Shanks/Zoro
+        self.assertNotIn("z2", downloaded)   # subtitle-heavy
+        self.assertEqual(downloaded, ["k1", "z3"])
+
+    def test_topic_char_queries(self):
+        t = es.pick_topic("anime_ranking", rng=random.Random(5))
+        self.assertEqual(len(t["chars"]), 5)
+        for c in t["chars"]:
+            self.assertTrue(all(c in q for q in t["char_queries"][c]))
+
+
+class TestMultilineDrawtext(unittest.TestCase):
+    def test_wrapped_hook_is_two_drawtexts(self):
+        # Regression: escape_drawtext flattened \n to a space, so the
+        # measured wrap rendered as one clipped line.
+        size, wrapped = es.fit_wrapped_text(
+            "Your Month = Your One Piece Character", base=76)
+        self.assertIn("\n", wrapped)
+        vf = es._drawtext(wrapped, size, "140")
+        self.assertEqual(vf.count("drawtext="), len(wrapped.splitlines()))
+        for line in wrapped.splitlines():
+            self.assertIn(line, vf)
+
+
+class TestVillainDuration(unittest.TestCase):
+    """Live run: positive_villain collapsed to 5.3s / 8 segments."""
+
+    def test_scripts_long_enough(self):
+        for name, _, narration in es.VILLAINS:
+            self.assertGreaterEqual(len(narration.split()), 85, name)
+            total = es.villain_duration(None, narration)
+            self.assertTrue(35 <= total <= 55, (name, total))
+
+    def test_stub_or_failed_tts_still_full_length(self):
+        narr = es.VILLAINS[0][2]
+        self.assertGreaterEqual(es.villain_duration(3.3, narr), 35)
+        self.assertGreaterEqual(es.villain_duration(None, narr), 35)
+        self.assertGreaterEqual(es.villain_duration(0, narr), 35)
+
+    def test_real_narration_drives_total(self):
+        narr = es.VILLAINS[0][2]
+        self.assertAlmostEqual(es.villain_duration(46.0, narr), 48.0)
+        self.assertEqual(es.villain_duration(90.0, narr), 55.0)
+        self.assertEqual(es.villain_duration(10, narr, override=48), 48.0)
+
+    def test_build_tts_failure_keeps_duration(self):
+        import tempfile
+        from unittest import mock
+        captured = {}
+
+        def fake_compose(style, topic, clips, out, workdir, **kw):
+            captured.update(kw)
+            captured["style"] = style
+            with open(out, "wb") as f:
+                f.write(b"x" * 1000)
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(es, "make_narration",
+                                  side_effect=RuntimeError("tts down")), \
+                mock.patch.object(es, "compose", fake_compose), \
+                mock.patch.dict(os.environ, {"EDIT_MUSIC": "synth"}):
+            es.build("positive_villain", "Thanos",
+                     out_path=os.path.join(d, "out.mp4"),
+                     script_path=os.path.join(d, "script.json"),
+                     workdir=os.path.join(d, "work"), synthetic=True)
+        self.assertTrue(35 <= captured["duration"] <= 55,
+                        captured["duration"])
+        self.assertIsNone(captured["narration_path"])
+        # segment plan at 4s cuts gives a real video, not 8 stubs
+        plan = es.segment_plan(captured["duration"], 4.0)
+        self.assertGreaterEqual(len(plan), 9)
