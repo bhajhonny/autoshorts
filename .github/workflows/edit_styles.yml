@@ -53,22 +53,51 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null && [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ] || (sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core)
       - run: pip install -r pipeline/requirements-edit.txt
-      - name: Write YouTube cookies if provided
+      # Cookie-free downloads: yt-dlp's mweb client needs a GVS PO
+      # Token. The bgutil plugin (pip, pinned in
+      # pipeline/requirements-edit.txt) fetches it from this local
+      # POT server; plugin and server versions MUST match (2.0.2).
+      # Bound to 127.0.0.1 only -- never expose this port.
+      # Deno v2 + Node 22 above already satisfy yt-dlp's JS runtime
+      # requirement (>= Deno 2 / Node 22).
+      - name: Start PO Token server (bgutil, for yt-dlp mweb client)
+        run: |
+          echo "node: $(node --version)  deno: $(deno --version | head -1)"
+          docker run -d --name bgutil-pot --restart unless-stopped \
+            -p 127.0.0.1:4416:4416 \
+            brainicism/bgutil-ytdlp-pot-provider:2.0.2
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null --max-time 2 http://127.0.0.1:4416/ping; then
+              echo "POT server ready on 127.0.0.1:4416 (after ${i} tries)"
+              docker logs bgutil-pot 2>&1 | tail -5 || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::warning::POT server did not become ready in 60s; yt-dlp will fall back to android_vr/web_embedded/tv clients"
+          docker logs bgutil-pot 2>&1 | tail -20 || true
+      # Cookies are NOT required and are no longer the primary path:
+      # if the secret exists it is written only so yt-dlp can use it
+      # as the LAST ladder attempt (mweb+cookies+POT). Flagged
+      # cookies can hurt; delete the secret to go fully cookie-free.
+      - name: Write YouTube cookies if provided (last fallback only)
         env:
           YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
         run: |
           if [ -n "$YOUTUBE_COOKIES" ]; then
             printf '%s\n' "$YOUTUBE_COOKIES" > /tmp/cookies.txt
             chmod 600 /tmp/cookies.txt
-            echo "cookies file written (contents not shown)"
+            echo "cookies file written (contents not shown); used only as last yt-dlp fallback"
           else
-            echo "no YOUTUBE_COOKIES secret; yt-dlp will try without cookies"
+            echo "no YOUTUBE_COOKIES secret; cookie-free ladder only (expected)"
           fi
       - name: Render edit-style video
         env:
           EDIT_STYLE: ${{ github.event_name == 'workflow_dispatch' && inputs.style || 'random' }}
           EDIT_TOPIC: ${{ github.event_name == 'workflow_dispatch' && inputs.topic || '' }}
           YOUTUBE_COOKIES_FILE: /tmp/cookies.txt
+          YTDLP_USE_COOKIES: auto
+          YTDLP_POT_BASE_URL: http://127.0.0.1:4416
           EDIT_MUSIC: ${{ github.event_name == 'workflow_dispatch' && inputs.music || 'trending' }}
           EDIT_MUSIC_TRACK: ${{ github.event_name == 'workflow_dispatch' && inputs.music_track || '' }}
         run: python pipeline/make_edit.py --style "$EDIT_STYLE" --topic "$EDIT_TOPIC" --out out.mp4 --script script.json
