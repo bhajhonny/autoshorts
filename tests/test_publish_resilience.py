@@ -64,6 +64,10 @@ class TestClassify(unittest.TestCase):
         self.assertIn("Publish → YouTube + Instagram", cap)
         cap2 = dn.build_caption("Title", "desc", "abc123", "")
         self.assertIn("Private on YouTube", cap2)
+        for c in (cap, cap2):
+            self.assertEqual(
+                c.splitlines().count("Repo: bhajhonny/autoshorts"), 1)
+            self.assertLessEqual(len(c), 1024)
 
 
 class TestPublishResilience(unittest.TestCase):
@@ -199,3 +203,6 @@ class TestDraftNeverLosesVideo(unittest.TestCase):
         self.assertIn("YouTube upload pending", sent["caption"])
         self.assertIn("Publish → YouTube + Instagram", sent["caption"])
         self.assertIn("ok:" + key, sent["markup"])
+        self.assertEqual(sent["caption"].splitlines().count(
+            "Repo: bhajhonny/autoshorts"), 1)
+        self.assertLessEqual(len(sent["caption"]), 1024)
