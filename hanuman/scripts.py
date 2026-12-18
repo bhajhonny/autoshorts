@@ -31,8 +31,8 @@ SCHEMA = """{
 
 
 def build_prompt(cfg):
-    lang = {"hi": "Hindi (Devanagari, simple spoken style)", "en": "English"}.get(cfg.lang, cfg.lang)
-    kind = "a short vertical story" if cfg.fmt == "short" else "a longer chaptered story"
+    lang = {"hi": "Hindi (Devanagari, simple spoken style)", "en": "English"}.get(str(cfg.lang or "").strip().lower(), "Hindi (Devanagari, simple spoken style)")
+    kind = "a short vertical story" if str(cfg.fmt or "").strip().lower() in ("short", "shorts", "reel", "vertical") else "a longer chaptered story"
     return (f"Write {kind} about Bal Hanuman.\nTopic / story: {cfg.topic}\n"
             f"Main spiritual location: {cfg.location} ({C.resolve_location(cfg.location)}). You may use 1-2 other sacred places if the story moves.\n"
             f"Exactly {cfg.scenes} scenes. Each scene is ONE continuous shot of about {cfg.duration} seconds.\n"
@@ -52,6 +52,17 @@ def _extract_json(text):
         return json.loads(m.group(0))
 
 
+_BEATS = {"hook": "hook", "intro": "hook", "opening": "hook",
+          "story": "story", "middle": "story", "turn": "turn",
+          "twist": "turn", "climax": "turn", "lesson": "lesson",
+          "moral": "lesson", "closing": "closing", "end": "closing",
+          "ending": "closing"}
+
+
+def _norm_beat(v, default="story"):
+    return _BEATS.get(str(v or "").strip().lower().replace("-", "_").replace(" ", "_"), default)
+
+
 def normalize(raw, cfg):
     scenes = raw.get("scenes") or []
     if not scenes:
@@ -66,7 +77,7 @@ def normalize(raw, cfg):
         scene = {
             "id": i,
             "title": str(s.get("title") or f"Scene {i}")[:80],
-            "beat": s.get("beat") or ("hook" if i == 1 else "story"),
+            "beat": _norm_beat(s.get("beat"), "hook" if i == 1 else "story"),
             "setting": s.get("setting") or cfg.location,
             "narration": str(s.get("narration") or "").strip(),
             "dialogue": [d for d in (s.get("dialogue") or []) if isinstance(d, dict) and d.get("line")][:3],

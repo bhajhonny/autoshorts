@@ -1,5 +1,6 @@
 // Story props (3D objects that match what the script talks about) + emoji sticker above the scene
 import {THREE,rb,cyl,mat,mesh,sph,bx,clamp,ease,backOut} from './lib.js';
+import {normPropKind,normWho,normWhere} from './enums.js';
 const M=(c,o={})=>mat(c,Object.assign({r:0.5},o));
 const B={
   cake(){const g=new THREE.Group();g.add(mesh(cyl(0.9,0.9,0.5,20),M(0xf6d7a7),0,0.25,0,true));g.add(mesh(cyl(0.9,0.9,0.12,20),M(0xff7aa8),0,0.54,0));
@@ -43,7 +44,7 @@ export function makeProps(scene){
   const texCache={};let spr=null;
   return function update(tb,sp,A,set,camera,actorWorld){
     Object.values(pool).forEach(o=>o.visible=false);if(spr)spr.visible=false;
-    const p=sp.prop;
+    const p=sp.prop&&normPropKind(sp.prop.kind)?Object.assign({},sp.prop,{kind:normPropKind(sp.prop.kind),who:normWho(sp.prop.who),where:normWhere(sp.prop.where)}):null;
     if(p&&pool[p.kind]){
       const o=pool[p.kind],at=p.at??0.25,k=clamp((tb-at)/0.4);if(k>0){
         const who=p.who==='B'?'mom':'kai',st=A[who]||A.kai;if(st){

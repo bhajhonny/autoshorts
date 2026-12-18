@@ -1,4 +1,5 @@
 // Compiles a high-level script (script.json beats) into engine specs.
+import {normSet,normCam,normMood,normPose,normExpr,normSpeak,normTellKind,normWho,normAmbient,normPropKind,normWhere,normFx,sanitizeBeat} from './enums.js';
 const R=(p,l,fov=50,x={})=>Object.assign({p,l,fov},x);
 const CU=(id,d=3.8,a=0,h=4.3,o={})=>A=>{const s=A[id];if(!s)return R([0,4,10],[0,3,0]);const ry=(s.ry||0)+a;const y=s.y||0;
   return R([s.p[0]+Math.sin(ry)*d,y+h,s.p[1]+Math.cos(ry)*d],[s.p[0],y+(o.ly??3.9),s.p[1]],o.fov??42,{dolly:o.dolly??0.08})};
@@ -25,7 +26,7 @@ const SIDE={square:R([-14,5,14],[0,4,0],54,{p2:[14,5,14],dolly:0}),class:R([8,4.
 const TWO=(sign,d=9.5)=>A=>{const a=A.kai,b=A.mom;if(!a||!b)return CU('kai',8.5,0.3,3.8,{fov:50,ly:3.8,dolly:0.08})(A);
   const mx=(a.p[0]+b.p[0])/2,mz=(a.p[1]+b.p[1])/2,ry=(a.ry||0)+sign*0.45,y=a.y||0;
   return R([mx+Math.sin(ry)*d,y+4.4,mz+Math.cos(ry)*d],[mx,y+3.6,mz],48,{dolly:0.08})};
-function cam(name,set){
+function cam(name,set){name=normCam(name);set=normSet(set);
   const k=(set==='class'||set==='bed')?0.6:1;const CU_=(id,d,...r)=>CU(id,d*k,...r);
   if(/^low/.test(name)&&(set==='class'||set==='bed'))name='med'+name.slice(3);
   switch(name){
@@ -43,8 +44,8 @@ function cam(name,set){
 const FIN={mood:'storm',skyc:1,cdark:true,rain:0.7,threads:1,glow:0.7,crowd:true,shake:0.1};
 export function buildSpec(script){
   return script.beats.map(b=>{
-    const set=b.set||'square',sl=SLOT[set],act={};
-    const mk=(w,def)=>{const o=Object.assign({},def||{}),s=sl[w];const pose=o.pose||'idle',e=o.e||'neutral';
+    sanitizeBeat(b,'3d');const set=b.set,sl=SLOT[set]||SLOT.square,act={};
+    const mk=(w,def)=>{const o=Object.assign({},def||{}),s=sl[w];const pose=normPose(o.pose,'3d','idle'),e=normExpr(o.e,'neutral');
       const ex={};if(Array.isArray(o.to)&&o.to.length===2)ex.to=o.to;if(o.arms)ex.arms=o.arms;if(o.hx!=null)ex.hx=o.hx;if(o.hy!=null)ex.hy=o.hy;
       let p=Array.isArray(o.p)&&o.p.length===2?o.p:s[0],ry=o.ry??s[1];
       if(set==='bed'&&w==='A'){if(pose==='lie'){p=[0,1.0];ex.y=2.3}else ex.y=0.8}
@@ -52,23 +53,23 @@ export function buildSpec(script){
     act.kai=mk('A',b.A);if(b.B)act.mom=mk('B',b.B===true?{}:b.B);
     const nm={A:'kai',B:'mom',extras:'extras',all:'extras'};
     const sp={set,act,cams:cam(b.cam||'wide',set)};
-    if(b.speak)sp.speak=nm[b.speak];
-    const cl=[],fxl=[];(b.tell?[].concat(b.tell):[]).forEach(t=>{if(t.kind&&t.kind!=='rain'){fxl.push({kind:t.kind,on:nm[t.who||'A']||'kai',at:t.at??0.6});return}cl.push({on:nm[t.who||'A'],at:t.at??0.8,a:t.a??1,rain:t.rain!==false,dark:t.dark?1:undefined,fl:t.dark?0.5:undefined,only:t.only})});
-    if(b.ambient)fxl.push({kind:b.ambient,on:'scene',at:0});
+    if(b.speak)sp.speak=nm[normSpeak(b.speak)]||'kai';
+    const cl=[],fxl=[];(b.tell?[].concat(b.tell):[]).forEach(t=>{const kind=normTellKind(t.kind,'rain'),who=normWho(t.who);if(kind!=='rain'){fxl.push({kind,on:nm[who]||'kai',at:t.at??0.6});return}cl.push({on:nm[who]||'kai',at:t.at??0.8,a:t.a??1,rain:t.rain!==false,dark:t.dark?1:undefined,fl:t.dark?0.5:undefined,only:t.only})});
+    if(normAmbient(b.ambient))fxl.push({kind:normAmbient(b.ambient),on:'scene',at:0});
     if(fxl.length)sp.fx=fxl;
-    if(b.mood&&['day','dusk','night','rainnight','storm','stormdusk','class'].includes(b.mood))sp.mood=b.mood;
+    if(normMood(b.mood))sp.mood=normMood(b.mood);
     if(cl.length)sp.cl=cl;
     if(set==='square'||set==='street'||set==='class')sp.cu=b.cu||[1,1];
     if(set==='street')sp.rain=1;
     if(b.crowd!=null)sp.crowd=!!b.crowd;
-    if(b.xe)sp.xe=b.xe;
+    if(normExpr(b.xe))sp.xe=normExpr(b.xe);
     if(b.xry!=null)sp.xry=b.xry;
     if(b.shake!=null&&b.shake>0)sp.shake=Math.min(0.35,Number(b.shake));
     if(b.skyc!=null)sp.skyc=b.skyc;
     if(b.cdark!=null)sp.cdark=!!b.cdark;
     if(b.rain!=null)sp.rain=b.rain;
-    if(b.fx&&typeof b.fx==='string'||b.fx&&typeof b.fx==='object'){const f=b.fx;if(f==='finale')Object.assign(sp,FIN);else Object.assign(sp,f)}
+    if(b.fx&&typeof b.fx==='string'){if(normFx(b.fx)==='finale')Object.assign(sp,FIN)}else if(b.fx&&typeof b.fx==='object'){const f=Object.assign({},b.fx);if(normMood(f.mood))f.mood=normMood(f.mood);else delete f.mood;Object.assign(sp,f)}
     if(b.flash)sp.flash=b.flash;
-    if(b.prop&&b.prop.kind)sp.prop=b.prop;if(typeof b.icon==='string'&&b.icon)sp.icon=b.icon;
+    if(b.prop&&normPropKind(b.prop.kind))sp.prop=Object.assign({},b.prop,{kind:normPropKind(b.prop.kind),who:normWho(b.prop.who),where:normWhere(b.prop.where)});if(typeof b.icon==='string'&&b.icon)sp.icon=b.icon;
     return sp});
 }
