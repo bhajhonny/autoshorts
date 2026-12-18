@@ -1,12 +1,18 @@
-"""Three short-form edit styles for autoshorts (added 2026-12-19).
+"""Short-form edit styles for autoshorts (added 2026-12-19).
 
 Styles (based on references Bharat supplied):
   marvel_beatsync  - letterboxed landscape MCU clips in 1080x1920, fast
                      beat-synced cuts, one huge animated word, watermark.
-  anime_ranking    - full-frame saturated anime clips, hook/ranking text
-                     overlay, hard cuts, watermark.
+  anime_ranking    - full-frame saturated anime clips, hook/rank labels,
+                     hard cuts, watermark.
   positive_villain - letterboxed MCU villain clips, ironic positive
                      AI narration (edge-tts) with captions.
+  bollywood_romance - @whynotdeep-style Bollywood fan edit: dialogue
+                     hook with original audio, warm couple montage
+                     under a soft romantic song, small lowercase
+                     emotional text, short emoji caption. Pool in
+                     pipeline/bollywood_pool.json, logic in
+                     pipeline/bollywood_romance.py.
 
 Flow: this module only *renders* out.mp4 + script.json. Publishing stays
 with the existing pipeline: draft_and_notify.py uploads PRIVATE to YouTube
@@ -43,10 +49,12 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bollywood_romance as BR
 import enums as E
 
 W, H = 1080, 1920
-STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain")
+STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain",
+          "bollywood_romance")
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -231,6 +239,12 @@ def pick_topic(style, topic_override="", rng=None):
                                "Clips: Marvel official trailers/scenes, short "
                                "segments. #marvel #mcu #villain #shorts",
                 "tags": ["marvel", "mcu", name.lower(), "villain", "shorts"]}
+    if style == "bollywood_romance":
+        entry = BR.pick_entry(topic_override, rng)
+        if entry is None:  # pool broken: never crash, use another style
+            print("[bollywood] pool empty; falling back to marvel_beatsync")
+            return pick_topic("marvel_beatsync", "", rng)
+        return BR.topic_for(entry, rng)
     # Unreachable after norm_edit_style, but never crash on an invented style.
     return pick_topic(rng.choice(STYLES), topic_override, rng)
 
@@ -765,7 +779,9 @@ def fit_wrapped_text(text, base=72, max_width=None, max_lines=3):
 
 # ---------------------------------------------------------------- clips
 def _ytdlp_args():
-    args = []
+    # Hard socket timeout: a stalled download must fail fast, never hang
+    # the render (movie run #27 hung 30m+ with no timeouts).
+    args = ["--socket-timeout", "30", "--retries", "3"]
     cookies = os.environ.get("YOUTUBE_COOKIES_FILE", "").strip()
     if cookies and Path(cookies).exists() and Path(cookies).stat().st_size > 0:
         args += ["--cookies", cookies]
@@ -810,13 +826,19 @@ def _search_candidates(query, per_query=8):
     return out
 
 
-def _download_one(cand, outdir, prefix):
-    """Download one validated candidate at up to 1080p. Path or None."""
+def _download_one(cand, outdir, prefix, timeout=420, with_audio=False):
+    """Download one validated candidate at up to 1080p. Path or None.
+
+    with_audio merges best audio too (dialogue hook needs original
+    audio; the default bv* format is video-only).
+    """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     before = set(outdir.glob("*.mp4"))
+    fmt = ("bv*[height<=1080][height>=720]+ba/bv*[height<=1080]+ba/"
+           "b[height<=1080]" if with_audio else CLIP_FORMAT)
     cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-           "--no-playlist", "-f", CLIP_FORMAT,
+           "--no-playlist", "-f", fmt,
            "--merge-output-format", "mp4",
            "--max-filesize", "200M",
            "--match-filter", "duration < 1200",
@@ -824,7 +846,7 @@ def _download_one(cand, outdir, prefix):
            cand["url"]]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=600)
+                              timeout=timeout)
     except Exception as e:
         print(f"[clips] download failed ({e}): {cand['title']!r}")
         return None
@@ -940,6 +962,80 @@ def download_character_clips(chars, outdir, per_char=1, per_query=8):
     return blocks
 
 
+def download_bollywood_clips(topic, outdir, max_montage=3, per_query=8):
+    """Dialogue hook clip + montage clips for bollywood_romance.
+
+    Every candidate title must name the film (BR.title_matches_film);
+    subtitle-heavy titles are skipped. Downloads run bounded-parallel
+    (3 workers) with per-download timeouts. Returns
+    (dialogue_clip_or_None, [montage_clips]); raises if no montage clip
+    could be downloaded. A missing dialogue clip is not fatal -- the
+    edit becomes montage-only, like some reference reels.
+    """
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    entry = topic.get("entry") or {"film": topic.get("film", "")}
+
+    def validated(query):
+        cands = [c for c in _search_candidates(query, per_query)
+                 if BR.title_matches_film(entry, c["title"])
+                 and not is_subtitle_heavy(c["title"])]
+        cands.sort(key=candidate_score, reverse=True)
+        return cands
+
+    # Collect download jobs first (searches are sequential + bounded),
+    # then download in parallel. Dialogue first so it wins dedupe.
+    jobs, seen = [], set()
+    dialogue_cands = validated(topic.get("dialogue_query", ""))
+    if dialogue_cands:
+        cand = dialogue_cands[0]
+        seen.add(cand["id"])
+        jobs.append(("dialogue", cand))
+        print(f"[bollywood] dialogue: {cand['title']!r}")
+    else:
+        print("[bollywood] no validated dialogue clip; montage only")
+    montage = 0
+    for query in topic.get("queries", []):
+        if montage >= max_montage:
+            break
+        for cand in validated(query):
+            if montage >= max_montage:
+                break
+            if cand["id"] in seen:
+                continue
+            seen.add(cand["id"])
+            jobs.append((f"montage{montage}", cand))
+            print(f"[bollywood] montage: {cand['title']!r}")
+            montage += 1
+    if not any(name.startswith("montage") for name, _ in jobs):
+        raise RuntimeError(
+            f"No validated clips for {entry.get('film')!r} "
+            "(YouTube bot-check or title mismatch?). Set "
+            "YOUTUBE_COOKIES_FILE to a fresh Netscape cookies.txt, or "
+            "supply --source-clips.")
+    results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+        futs = {ex.submit(_download_one, cand, outdir, name, 420,
+                          name == "dialogue"): name
+                for name, cand in jobs}
+        for fut in concurrent.futures.as_completed(futs):
+            try:
+                results[futs[fut]] = fut.result()
+            except Exception as e:
+                print(f"[bollywood] download error ({e})")
+                results[futs[fut]] = None
+    dialogue = results.get("dialogue")
+    clips = [results[name] for name, _ in jobs
+             if name.startswith("montage") and results.get(name)]
+    if not clips and dialogue:  # montage failed; dialogue clip carries it
+        clips = [dialogue]
+    if not clips:
+        raise RuntimeError(
+            f"Clip downloads failed for {entry.get('film')!r} "
+            "(YouTube bot-check?). Fresh YOUTUBE_COOKIES may be needed.")
+    return dialogue, clips
+
+
 def probe_duration(path):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -1027,9 +1123,29 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total,
                     rank_char=None, rank_number=None, show_hook=False):
     """ffmpeg -vf chain for one segment."""
     style = E.norm_edit_style(style)
-    watermark = os.environ.get("EDIT_WATERMARK", "AutoShorts")
-    wm = _drawtext(watermark, 44, "h-110", color="white@0.75", box=False,
-                   x="w-text_w-40")
+    default_wm = BR.WATERMARK if style == "bollywood_romance" else "AutoShorts"
+    watermark = os.environ.get("EDIT_WATERMARK", default_wm)
+    wm_size = 36 if style == "bollywood_romance" else 44
+    wm = _drawtext(watermark, wm_size, "h-110", color="white@0.75",
+                   box=False, x="w-text_w-40")
+    if style == "bollywood_romance":
+        # Full-frame warm grade, small lowercase text (reference style):
+        # Roman-Hindi dialogue caption during the dialogue hook, then
+        # the emotional hook line for the montage. Auto-fit, no box.
+        vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase:"
+              f"flags=lanczos,crop={W}:{H},"
+              f"eq=saturation=1.12:contrast=1.02:gamma=1.05,"
+              f"colorbalance=rs=0.06:gs=0.02:bs=-0.06,"
+              f"unsharp=5:5:0.5:5:5:0.0,fps=30,format=yuv420p")
+        dialogue_cap, hook_line = BR.overlay_lines(topic)
+        dialogue_end = float(topic.get("_dialogue_seconds") or 0)
+        in_dialogue = dialogue_end > 0 and seg_start < dialogue_end
+        text = dialogue_cap if (in_dialogue and dialogue_cap) else hook_line
+        if text:
+            size, wrapped = fit_wrapped_text(text, base=46, max_lines=2)
+            vf += "," + _drawtext(wrapped, size, "h-360",
+                                  color="white@0.95", box=False)
+        return vf + "," + wm
     if style == "anime_ranking":
         # Gentle grade only: saturation 1.45 blew out colours in the real
         # output. Lanczos scale + mild unsharp counters upscale softness.
@@ -1087,7 +1203,7 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total,
 
 def compose(style, topic, clips, out_path, workdir, music_path=None,
             narration_path=None, duration=None, beat_grid=None,
-            music_mode="synth", rank_blocks=None):
+            music_mode="synth", rank_blocks=None, dialogue_clip=None):
     """Render the final 1080x1920 mp4. Returns Path(out_path)."""
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
@@ -1096,7 +1212,16 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
     if style == "random":
         style = "marvel_beatsync"
     seg_len = {"marvel_beatsync": 0.75, "anime_ranking": 2.0,
-               "positive_villain": 4.0}.get(style, 2.0)
+               "positive_villain": 4.0,
+               "bollywood_romance": 1.6}.get(style, 2.0)
+    dialogue_seconds = 0.0
+    if style == "bollywood_romance":
+        dialogue_seconds = BR.dialogue_window(
+            total, topic.get("dialogue_seconds", BR.DIALOGUE_SECONDS),
+            has_dialogue_clip=bool(dialogue_clip))
+        topic = dict(topic, _dialogue_seconds=dialogue_seconds)
+        print(f"[compose] bollywood dialogue hook: {dialogue_seconds}s "
+              f"original audio, then montage")
     # Normalise every plan entry to (start, length, rank_idx|None).
     blocks = None
     if style == "anime_ranking":
@@ -1108,7 +1233,7 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
         print(f"[compose] anime structure: hook + "
               f"{[f'#{len(blocks)-i} {c}' for i, (c, _) in enumerate(blocks)]}"
               f" ({len(plan)} segments)")
-    elif beat_grid and style == "marvel_beatsync":
+    elif beat_grid and style in ("marvel_beatsync", "bollywood_romance"):
         plan = [(a, b, None)
                 for a, b in beat_segment_plan(total, beat_grid, seg_len)]
         topic = dict(topic, _beat_grid=beat_grid,
@@ -1137,7 +1262,14 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
     offsets = {c: spread_offsets(durations[c], max(1, usage.get(c, 1)),
                                  seg_len) for c in all_clips}
     assignments, _use = [], {}
-    for i, (_, _, r) in enumerate(plan):
+    for i, (seg_start, _, r) in enumerate(plan):
+        if dialogue_clip and seg_start < dialogue_seconds:
+            # Dialogue hook: one continuous piece of the dialogue clip
+            # (offset advances with segment start, audio stays in sync).
+            base = min(4.0, max(0.0, probe_duration(dialogue_clip)
+                                - dialogue_seconds - 2.0))
+            assignments.append((dialogue_clip, round(base + seg_start, 3)))
+            continue
         pool = seg_clips(r)
         clip = pool[i % len(pool)]
         use = _use.get(clip, 0)
@@ -1169,11 +1301,28 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
                              show_hook=(rank_idx == -1))
         vf += f",tpad=stop_mode=clone:stop_duration={length:.2f}"
         cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{off:.2f}",
-               "-stream_loop", "-1", "-i", str(clip),
-               "-t", f"{length:.2f}", "-vf", vf, "-an",
-               "-c:v", "libx264", "-preset", preset, "-crf", crf,
-               "-threads", str(threads), str(seg)]
-        subprocess.run(cmd, check=True)
+               "-stream_loop", "-1", "-i", str(clip)]
+        if style == "bollywood_romance" and start >= dialogue_seconds:
+            cmd += ["-f", "lavfi", "-i",
+                    "anullsrc=channel_layout=stereo:sample_rate=44100"]
+        cmd += ["-t", f"{length:.2f}", "-vf", vf]
+        if style == "bollywood_romance":
+            # Every segment carries an AAC track so concat-copy works:
+            # original dialogue audio inside the hook window, silence
+            # after it (music is mixed over the whole video later).
+            if start < dialogue_seconds:
+                cmd += ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11,apad",
+                        "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
+                        "-ac", "2"]
+            else:
+                cmd += ["-map", "0:v", "-map", "1:a",
+                        "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
+                        "-ac", "2", "-shortest"]
+        else:
+            cmd += ["-an"]
+        cmd += ["-c:v", "libx264", "-preset", preset, "-crf", crf,
+                "-threads", str(threads), str(seg)]
+        subprocess.run(cmd, check=True, timeout=600)
         return seg
 
     t0 = time.time()
@@ -1202,7 +1351,20 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
                            bpm=128 if style == "marvel_beatsync" else 100,
                            funk=(style == "anime_ranking"))
         music_input = ["-i", str(music)]
-    if narration_path and Path(narration_path).exists():
+    if style == "bollywood_romance":
+        # Dialogue (in silent.mp4's audio track) + romantic song ducked
+        # under the dialogue hook, full level for the montage.
+        duck = (f"volume=0.18:enable='lt(t,{dialogue_seconds:.2f})',"
+                f"volume=1.0:enable='gte(t,{dialogue_seconds:.2f})'")
+        cmd = ["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1",
+               "-i", str(silent),
+               *music_input,
+               "-filter_complex",
+               f"[1:a]{duck},apad[m];[0:a]volume=1.0,apad[d];"
+               "[m][d]amix=inputs=2:duration=longest:dropout_transition=0[a]",
+               "-map", "0:v", "-map", "[a]", "-t", f"{total:.2f}",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", str(out_path)]
+    elif narration_path and Path(narration_path).exists():
         cmd = ["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1",
                "-i", str(silent),
                *music_input, "-i", str(narration_path),
@@ -1239,8 +1401,11 @@ def synthetic_clips(outdir, count=2, seconds=30):
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "lavfi",
              "-i", f"testsrc2=size=1280x720:rate=30:duration={seconds}",
+             "-f", "lavfi", "-i",
+             f"sine=frequency={330 + i * 110}:duration={seconds}",
              "-vf", f"hue=h={i * 70}", "-c:v", "libx264",
-             "-preset", "veryfast", str(p)], check=True)
+             "-preset", "veryfast", "-c:a", "aac", "-shortest",
+             str(p)], check=True)
         clips.append(p)
     return clips
 
@@ -1272,7 +1437,11 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
     topic = pick_topic(style, topic_override, rng)
     workdir = Path(workdir)
     rank_blocks = None
-    if style == "anime_ranking" and not source_clips and not synthetic:
+    dialogue_clip = None
+    if style == "bollywood_romance" and not source_clips and not synthetic:
+        dialogue_clip, clips = download_bollywood_clips(
+            topic, workdir / "clips")
+    elif style == "anime_ranking" and not source_clips and not synthetic:
         # Per-character validated clips; labels always match footage.
         rank_blocks = download_character_clips(topic["chars"],
                                                workdir / "clips")
@@ -1339,13 +1508,19 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
         except Exception as e:  # music must never kill the render
             print(f"[music] failed ({e}); synth beat fallback")
             music, beat_grid, track = None, None, None
+    if style == "bollywood_romance" and (source_clips or synthetic):
+        # Supplied/synthetic clips: first clip doubles as dialogue hook
+        # so the original-audio path is exercised in local renders.
+        dialogue_clip = clips[0] if clips else None
     compose(style, topic, clips, out_path, workdir / "render",
             music_path=music, narration_path=narration, duration=total,
-            beat_grid=beat_grid, music_mode=mode, rank_blocks=rank_blocks)
+            beat_grid=beat_grid, music_mode=mode, rank_blocks=rank_blocks,
+            dialogue_clip=dialogue_clip)
     description = topic["description"]
     if track and music:
         description += "\n" + track_credit(track)
     script = {"title": topic["title"], "description": description,
+              "caption": topic.get("caption", ""),
               "tags": topic["tags"], "style": style,
               "ranks": ([f"#{len(rank_blocks)-i} {c}"
                          for i, (c, _) in enumerate(rank_blocks)]
