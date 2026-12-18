@@ -34,6 +34,13 @@ jobs:
             engine/kokoro.onnx
             engine/voices.bin
           key: kokoro-v1.0-models
+      - name: Install ffmpeg (only if missing)
+        # prepare runs TTS + place_music (engine/story.py shells out to
+        # ffmpeg); ubuntu-latest no longer guarantees it. Run #83 failed
+        # here with FileNotFoundError: 'ffmpeg'.
+        run: |
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -version | head -1
       - run: pip install -r pipeline/requirements-generate.txt
       - name: Write story
         env:
