@@ -7,3 +7,6 @@ google-api-python-client
 google-auth
 # Only needed locally for pipeline/get_youtube_token.py (one-time setup)
 google-auth-oauthlib
+# Edit styles (pipeline/edit_styles.py): clip download + narration
+yt-dlp[default]>=2025.11.12
+edge-tts>=7.0
