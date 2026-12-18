@@ -1,0 +1,3 @@
+# edit-styles render job only (clip download + narration).
+yt-dlp[default]>=2025.11.12
+edge-tts>=7.0

@@ -21,6 +21,7 @@ blocks or demonetisation on YouTube/Facebook/Instagram -- short segments,
 attribution in the description and Bharat's approval tap mitigate but do
 not remove that risk.
 """
+import concurrent.futures
 import json
 import math
 import os
@@ -30,6 +31,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -361,8 +363,18 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
     durations = [probe_duration(c) for c in clips]
     offsets = [spread_offsets(d, max(1, len(plan) // max(1, len(clips)) + 1),
                               seg_len) for d in durations]
-    seg_files = []
-    for i, (start, length) in enumerate(plan):
+    # Segments are independent ffmpeg encodes; render them in parallel
+    # (subprocess waits release the GIL). EDIT_WORKERS overrides the worker
+    # count; x264 threads are split across workers so they do not oversubscribe
+    # the runner's cores. Order of seg_files stays plan order regardless of
+    # completion order.
+    cpu = os.cpu_count() or 1
+    workers = max(1, int(os.environ.get("EDIT_WORKERS") or min(4, cpu)))
+    threads = max(1, cpu // workers)
+    preset = os.environ.get("EDIT_X264_PRESET", "veryfast")
+
+    def render_segment(i_start_length):
+        i, (start, length) = i_start_length
         ci = i % len(clips)
         off = offsets[ci][(i // len(clips)) % len(offsets[ci])]
         seg = workdir / f"seg{i:03d}.mp4"
@@ -370,10 +382,19 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
         cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{off:.2f}",
                "-stream_loop", "-1", "-i", str(clips[ci]),
                "-t", f"{length:.2f}", "-vf", vf, "-an",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-               str(seg)]
+               "-c:v", "libx264", "-preset", preset, "-crf", "20",
+               "-threads", str(threads), str(seg)]
         subprocess.run(cmd, check=True)
-        seg_files.append(seg)
+        return seg
+
+    t0 = time.time()
+    if workers == 1 or len(plan) == 1:
+        seg_files = [render_segment(x) for x in enumerate(plan)]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+            seg_files = list(ex.map(render_segment, enumerate(plan)))
+    print(f"[compose] {len(plan)} segments, {workers} workers, "
+          f"{time.time() - t0:.1f}s")
     concat_list = workdir / "concat.txt"
     concat_list.write_text("".join(f"file '{p.resolve()}'\n" for p in seg_files))
     silent = workdir / "silent.mp4"

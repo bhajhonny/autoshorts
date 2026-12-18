@@ -1,0 +1,6 @@
+# generate-video prepare job only (story + Kokoro TTS).
+# Split from ../requirements.txt so each workflow installs (and pip-caches)
+# only what it uses; edit-styles no longer installs kokoro-onnx/onnxruntime.
+kokoro-onnx
+soundfile
+numpy
