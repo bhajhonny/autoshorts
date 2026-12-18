@@ -12,7 +12,7 @@ on:
         description: "Edit style"
         type: choice
         default: random
-        options: [random, marvel_beatsync, anime_ranking, positive_villain, bollywood_romance]
+        options: [random, marvel_beatsync, anime_ranking, positive_villain, bollywood_romance, hindi_meme_cartoon]
       topic:
         description: "Topic / character / film override (optional, e.g. Jab We Met)"
         required: false
