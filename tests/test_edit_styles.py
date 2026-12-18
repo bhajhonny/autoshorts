@@ -66,3 +66,68 @@ class TestText(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBigWordFit(unittest.TestCase):
+    def test_wakanda_fits(self):
+        size, layout = es.big_word_layout("WAKANDA")
+        self.assertLess(size, 260)
+        self.assertGreaterEqual(layout[0][1], es.W * 0.04 - 1)
+        last_ch, last_x = layout[-1]
+        self.assertLessEqual(last_x + es.measure_text_width(last_ch, size),
+                             es.W * 0.96 + 1)
+        self.assertLessEqual(es.measure_text_width("WAKANDA", size),
+                             es.W * 0.92 + 1)
+
+    def test_short_word_keeps_base(self):
+        size, layout = es.big_word_layout("LOVE")
+        self.assertEqual(size, 260)
+        self.assertEqual(len(layout), 4)
+
+    def test_long_word_fits(self):
+        for word in ("BLACKPANTHER", "SPIDERMAN", "WAKANDAFOREVER"):
+            size, layout = es.big_word_layout(word)
+            self.assertLessEqual(es.measure_text_width(word, size),
+                                 es.W * 0.92 + 1, word)
+            self.assertGreaterEqual(layout[0][1], 0)
+
+
+class TestMusicPool(unittest.TestCase):
+    def test_pool_loads_all_styles(self):
+        pool = es.load_music_pool()
+        for style in es.STYLES:
+            self.assertTrue(pool.get(style), style)
+            for t in pool[style]:
+                self.assertTrue(t["title"] and t["search"])
+
+    def test_pick_track_override(self):
+        t = es.pick_track("marvel_beatsync", "Love Me")
+        self.assertEqual(t["title"], "Love Me")
+        self.assertIn("JMSN", es.track_credit(t))
+        t2 = es.pick_track("anime_ranking", "PASSO BEM SOLTO")
+        self.assertIn("ATLXS", t2["artist"])
+
+    def test_loudest_window(self):
+        sr = 1000
+        quiet = [0.01] * (sr * 10)
+        loud = [0.9] * (sr * 10)
+        start = es.loudest_window(quiet + loud + quiet, sr, 8)
+        self.assertGreaterEqual(start, 8)
+        self.assertLessEqual(start, 12)
+
+
+class TestBeatGrid(unittest.TestCase):
+    def test_beat_plan_and_reveals(self):
+        grid = {"bpm": 120.0, "interval": 0.5, "first_beat": 0.25,
+                "beats": [0.25 + 0.5 * i for i in range(44)]}
+        plan = es.beat_segment_plan(22, grid, 0.75)
+        self.assertAlmostEqual(sum(l for _, l in plan), 22, places=2)
+        cuts = [s for s, _ in plan[1:]]
+        for c in cuts:  # every cut on a beat boundary (0.25 + k*0.5)
+            self.assertAlmostEqual((c - 0.25) % 0.5, 0.0, places=2)
+        reveals = es.letter_reveal_times("WAKANDA", grid, 22)
+        self.assertEqual(reveals, grid["beats"][:7])
+
+    def test_reveal_fallback(self):
+        self.assertEqual(es.letter_reveal_times("LOVE", None, 22),
+                         [0.0, 0.5, 1.0, 1.5])

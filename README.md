@@ -35,9 +35,23 @@ Run manually: Actions -> **edit-styles** -> Run workflow -> pick style/topic.
 It also runs daily 12:00 IST with a random style. Local test:
 `python pipeline/make_edit.py --style marvel_beatsync --synthetic`.
 
-Music: no copyrighted songs are bundled; an original beat is synthesised by
-default. To use a licensed/trending track, set `EDIT_MUSIC_FILE` to the audio
-file path (commit the file or download it in a workflow step first).
+Music: `EDIT_MUSIC=trending` (default) picks a trending Shorts sound from
+`pipeline/music_pool.json` per style (Love Me, PASSO BEM SOLTO slowed,
+MONTAGEM ZORA, etc. — edit the pool freely), downloads its audio at render
+time with yt-dlp (uses the `YOUTUBE_COOKIES` secret), trims the loudest
+window, loudness-normalises, detects the beat grid and aligns cuts + letter
+reveals to the beat. Any failure falls back to the original synthesised
+beat. `EDIT_MUSIC=synth` = synth beat only, `EDIT_MUSIC=off` = no music,
+`EDIT_MUSIC_TRACK="Love Me"` forces one track, `EDIT_MUSIC_FILE=/path`
+uses a local file. The workflow dispatch form has music/track inputs.
+The caption credits the track.
+
+**Content ID warning:** YouTube's Shorts Sounds picker licence cannot be
+attached through the upload API — a downloaded trending track is commercial
+music baked into the file. Expect possible Content ID claims / revenue
+sharing on YouTube and muting or blocks on Instagram/Facebook. Nothing
+goes public without your Telegram approval tap; `EDIT_MUSIC=synth` is the
+zero-claim option.
 
 Facebook (optional): add secrets `FB_PAGE_ID` and `FB_PAGE_ACCESS_TOKEN`
 (Page access token with video publishing permission). Without them, Facebook

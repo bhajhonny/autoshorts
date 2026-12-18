@@ -1,0 +1,18 @@
+{
+  "_comment": "Trending Shorts Sounds pool (Bharat screenshot 2026-12-19). Edit freely: title/artist/search/start_offset (seconds, null = loudest-window auto). Tracks are downloaded at render time via yt-dlp, never bundled.",
+  "marvel_beatsync": [
+    {"title": "Love Me", "artist": "JMSN", "search": "JMSN Love Me official audio", "start_offset": null},
+    {"title": "Go Down Deh", "artist": "Spice, Shaggy", "search": "Spice Shaggy Go Down Deh official audio", "start_offset": null},
+    {"title": "MONTAGEM ZORA", "artist": "WUYS, KIT", "search": "MONTAGEM ZORA WUYS KIT", "start_offset": null}
+  ],
+  "anime_ranking": [
+    {"title": "PASSO BEM SOLTO (Slowed)", "artist": "ATLXS", "search": "ATLXS PASSO BEM SOLTO slowed", "start_offset": null},
+    {"title": "X-COOL! (Instrumental - Ultra Slowed)", "artist": "tienanh109, HDN", "search": "X-COOL instrumental ultra slowed tienanh109", "start_offset": null},
+    {"title": "MONTAGEM POLYCHROME (Slowed)", "artist": "NTLXS?, ?VLNS?", "search": "MONTAGEM POLYCHROME slowed", "start_offset": null},
+    {"title": "MONTAGEM ZORA", "artist": "WUYS, KIT", "search": "MONTAGEM ZORA WUYS KIT", "start_offset": null}
+  ],
+  "positive_villain": [
+    {"title": "Love Me", "artist": "JMSN", "search": "JMSN Love Me official audio", "start_offset": null},
+    {"title": "PASSO BEM SOLTO (Slowed)", "artist": "ATLXS", "search": "ATLXS PASSO BEM SOLTO slowed", "start_offset": null}
+  ]
+}

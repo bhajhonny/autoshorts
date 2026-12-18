@@ -1,3 +1,4 @@
 # edit-styles render job only (clip download + narration).
 yt-dlp[default]>=2025.11.12
 edge-tts>=7.0
+Pillow>=10.0  # accurate big-word text measurement (auto-fit)

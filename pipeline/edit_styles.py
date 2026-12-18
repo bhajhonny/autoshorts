@@ -12,14 +12,21 @@ Flow: this module only *renders* out.mp4 + script.json. Publishing stays
 with the existing pipeline: draft_and_notify.py uploads PRIVATE to YouTube
 and asks on Telegram; approvals.py publishes on Bharat's tap.
 
-Music: no copyrighted songs are bundled. By default an original beat is
-synthesised locally. To use a licensed/trending track instead, set
-EDIT_MUSIC_FILE to an audio file path (in Actions: commit the file or
-download it in a workflow step and point the env var at it). Using
-commercial music / film & anime clips can trigger Content ID claims,
-blocks or demonetisation on YouTube/Facebook/Instagram -- short segments,
-attribution in the description and Bharat's approval tap mitigate but do
-not remove that risk.
+Music: EDIT_MUSIC=trending (default) picks a track from
+pipeline/music_pool.json (trending Shorts Sounds), downloads its audio at
+render time with yt-dlp, trims the loudest window, loudness-normalises,
+detects the beat grid and aligns cuts + letter reveals to it. Any failure
+falls back to the original synthesised beat. EDIT_MUSIC=synth forces the
+synth beat; EDIT_MUSIC=off renders narration/silence only.
+EDIT_MUSIC_TRACK="Title - Artist" (or a pool title) forces one track;
+EDIT_MUSIC_FILE=/path/to/audio overrides with a local file (still
+beat-detected + normalised). No songs are bundled in the repo.
+
+IMPORTANT: YouTube's Shorts Sounds picker licence cannot be attached via
+the upload API -- a downloaded trending track is just commercial music in
+the file. Expect possible Content ID claims / revenue sharing on YouTube
+and muting or blocks on Instagram/Facebook. Bharat's Telegram approval
+tap is the gate; EDIT_MUSIC=synth is the zero-claim option.
 """
 import concurrent.futures
 import json
@@ -227,6 +234,278 @@ def synth_beat(path, duration, bpm=120, funk=False):
     return Path(path)
 
 
+
+# ------------------------------------------------------- trending music
+MUSIC_POOL_PATH = Path(__file__).with_name("music_pool.json")
+
+
+def load_music_pool(path=None):
+    """{style: [track, ...]} from music_pool.json; {} on any problem."""
+    try:
+        data = json.loads(Path(path or MUSIC_POOL_PATH).read_text("utf-8"))
+        return {k: v for k, v in data.items()
+                if not k.startswith("_") and isinstance(v, list) and v}
+    except Exception as e:
+        print(f"[music] pool unreadable ({e}); synth beat only")
+        return {}
+
+
+def pick_track(style, override="", rng=None, pool=None):
+    """Choose a pool track for style; override matches title/artist text."""
+    pool = load_music_pool() if pool is None else pool
+    tracks = pool.get(style) or [t for v in pool.values() for t in v]
+    if not tracks:
+        return None
+    override = (override or "").strip().lower()
+    if override:
+        for t in tracks:
+            hay = f"{t.get('title','')} {t.get('artist','')}".lower()
+            if override in hay or hay in override:
+                return t
+        # free-text override: treat as a search query track
+        return {"title": override.title(), "artist": "",
+                "search": override, "start_offset": None}
+    return (rng or random.Random()).choice(tracks)
+
+
+def track_credit(track):
+    if not track:
+        return ""
+    who = f" - {track['artist']}" if track.get("artist") else ""
+    return f"Music: {track.get('title','')}{who} (trending Shorts sound)"
+
+
+def download_music(track, outdir, per_query=5):
+    """yt-dlp best-audio download with candidate fallback. Path or None."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    queries = []
+    for q in (track.get("search"),
+              f"{track.get('title','')} {track.get('artist','')} official audio",
+              f"{track.get('title','')} {track.get('artist','')}"):
+        q = (q or "").strip()
+        if q and q not in queries:
+            queries.append(q)
+    for qi, query in enumerate(queries):
+        cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
+               "--no-playlist", "--max-downloads", str(per_query),
+               "-f", "bestaudio[ext=m4a]/bestaudio/best",
+               "--max-filesize", "40M",
+               "--match-filter", "duration < 900",
+               "-o", str(outdir / f"music{qi}_%(id)s.%(ext)s"),
+               f"ytsearch{per_query}:{query}"]
+        print("[music] searching:", query)
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=420)
+        except Exception as e:
+            print(f"[music] yt-dlp failed ({e})")
+            continue
+        for line in (proc.stdout + proc.stderr).splitlines()[-3:]:
+            print("[yt-dlp]", line[:200])
+        got = sorted((p for p in outdir.glob("music*.*")
+                      if p.stat().st_size > 20000),
+                     key=lambda p: p.stat().st_mtime)
+        if got:
+            return got[0]
+    return None
+
+
+def _decode_mono(path, sr=22050):
+    """Decode audio to (sample_rate, [float samples]) via ffmpeg, or None."""
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1",
+             "-ar", str(sr), "-f", "s16le", "-"],
+            capture_output=True, timeout=300)
+        raw = proc.stdout
+        if len(raw) < sr:  # < 0.5 s of audio
+            return None
+        n = len(raw) // 2
+        vals = struct.unpack(f"<{n}h", raw[: n * 2])
+        return sr, [v / 32768.0 for v in vals]
+    except Exception as e:
+        print(f"[music] decode failed ({e})")
+        return None
+
+
+def loudest_window(samples, sr, duration):
+    """Start second of the highest-energy `duration` window (chorus proxy)."""
+    total = len(samples) / sr
+    if total <= duration:
+        return 0.0
+    hop = max(1, sr // 2)  # 0.5 s energy buckets
+    buckets = []
+    for i in range(0, len(samples) - hop, hop):
+        seg = samples[i:i + hop]
+        buckets.append(sum(v * v for v in seg) / len(seg))
+    win = max(1, int(duration * 2))
+    best_i, best = 0, -1.0
+    run = sum(buckets[:win])
+    for i in range(len(buckets) - win):
+        if i:
+            run += buckets[i + win - 1] - buckets[i - 1]
+        if run > best:
+            best, best_i = run, i
+    return round(best_i * 0.5, 2)
+
+
+def prepare_music(src, duration, workdir, start_offset=None):
+    """Trim best window + loudnorm + fades. Returns (path, start) or None."""
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    decoded = _decode_mono(src)
+    if not decoded:
+        return None
+    sr, samples = decoded
+    start = (float(start_offset) if start_offset is not None
+             else loudest_window(samples, sr, duration))
+    start = max(0.0, min(start, max(0.0, len(samples) / sr - 1)))
+    out = workdir / "music_prepared.m4a"
+    fade_out = max(0.0, duration - 1.2)
+    af = (f"loudnorm=I=-14:TP=-1.5:LRA=11,"
+          f"afade=t=in:st=0:d=0.25,afade=t=out:st={fade_out:.2f}:d=1.2")
+    cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.2f}",
+           "-stream_loop", "-1", "-i", str(src), "-t", f"{duration:.2f}",
+           "-vn", "-af", af, "-c:a", "aac", "-b:a", "192k", str(out)]
+    try:
+        subprocess.run(cmd, check=True, timeout=300)
+    except Exception as e:
+        print(f"[music] prepare failed ({e})")
+        return None
+    print(f"[music] prepared {duration:.0f}s from {start:.1f}s offset")
+    return out, start
+
+
+def detect_beat_grid(path, min_bpm=70, max_bpm=180):
+    """Energy-onset autocorrelation beat tracker (no librosa needed).
+
+    Returns {"bpm", "interval", "first_beat", "beats"} or None.
+    """
+    decoded = _decode_mono(path)
+    if not decoded:
+        return None
+    sr, samples = decoded
+    hop = 512
+    frames = len(samples) // hop
+    if frames < 100:
+        return None
+    energy = []
+    for i in range(frames):
+        seg = samples[i * hop:(i + 1) * hop]
+        energy.append(sum(v * v for v in seg) / hop)
+    onset = [0.0] + [max(0.0, energy[i] - energy[i - 1])
+                     for i in range(1, frames)]
+    mean = sum(onset) / len(onset)
+    if mean <= 0:
+        return None
+    onset = [o - mean for o in onset]
+    fps = sr / hop
+    lo, hi = int(fps * 60 / max_bpm), int(fps * 60 / min_bpm)
+    best_lag, best_score = None, None
+    for lag in range(max(2, lo), min(hi, frames // 2)):
+        score = sum(onset[i] * onset[i - lag] for i in range(lag, frames))
+        score /= (frames - lag)
+        # mild preference for the 90-150 BPM range edits usually sit in
+        bpm = 60 * fps / lag
+        if 90 <= bpm <= 150:
+            score *= 1.15
+        if best_score is None or score > best_score:
+            best_lag, best_score = lag, score
+    if not best_lag:
+        return None
+    interval = best_lag / fps
+    # phase: offset (in frames) maximising onset energy on beat positions
+    best_phase, best_phase_score = 0, None
+    for phase in range(best_lag):
+        score = sum(onset[i] for i in range(phase, frames, best_lag))
+        if best_phase_score is None or score > best_phase_score:
+            best_phase, best_phase_score = phase, score
+    first = best_phase / fps
+    total = len(samples) / sr
+    beats, t = [], first
+    while t < total:
+        beats.append(round(t, 3))
+        t += interval
+    bpm = round(60.0 / interval, 1)
+    print(f"[music] beat grid: {bpm} BPM, first beat {first:.2f}s, "
+          f"{len(beats)} beats")
+    return {"bpm": bpm, "interval": round(interval, 4),
+            "first_beat": round(first, 3), "beats": beats}
+
+
+def beat_segment_plan(total, grid, target_len):
+    """Cut plan landing on beats: n beats/cut nearest target_len."""
+    if not grid or not grid.get("interval"):
+        return segment_plan(total, target_len)
+    interval = grid["interval"]
+    n = max(1, round(target_len / interval))
+    step = n * interval
+    # first cut on the first beat boundary at/after one step
+    first_cut = grid["first_beat"]
+    while first_cut < step * 0.6:
+        first_cut += step
+    cuts, t = [0.0], first_cut
+    while t < total - 0.25:
+        cuts.append(round(t, 3))
+        t += step
+    cuts.append(float(total))
+    return [(cuts[i], round(cuts[i + 1] - cuts[i], 3))
+            for i in range(len(cuts) - 1)]
+
+
+def letter_reveal_times(word, grid, total):
+    """One letter per beat (half-beats if the word is long); fixed fallback."""
+    if grid and grid.get("beats"):
+        beats = [b for b in grid["beats"] if b < total]
+        if len(beats) >= len(word):
+            return beats[:len(word)]
+        step = grid["interval"] / 2
+        start = beats[0] if beats else 0.0
+        return [round(start + i * step, 3) for i in range(len(word))]
+    return [round(i * 0.5, 3) for i in range(len(word))]
+
+
+# ------------------------------------------------------------- text fit
+_CHAR_W = {"I": 0.34, "J": 0.55, "L": 0.58, "M": 0.92, "W": 1.02,
+           " ": 0.35, "-": 0.45, "'": 0.30, "!": 0.40, "?": 0.62}
+
+
+def measure_text_width(text, fontsize):
+    """Pixel width at fontsize: PIL+font file if available, else factors."""
+    font = _font()
+    if font:
+        try:
+            from PIL import ImageFont
+            f = ImageFont.truetype(font, int(fontsize))
+            return f.getlength(str(text))
+        except Exception:
+            pass
+    return sum(_CHAR_W.get(c, 0.74) for c in str(text).upper()) * fontsize
+
+
+def fit_fontsize(word, base=260, max_width=None):
+    """Largest fontsize <= base whose word fits max_width (92% of frame)."""
+    max_width = max_width or int(W * 0.92)
+    size = int(base)
+    while size > 40 and measure_text_width(word, size) > max_width:
+        size = int(size * max_width / measure_text_width(word, size)) - 2
+    return max(40, size)
+
+
+def big_word_layout(word, base=260, max_width=None):
+    """(fontsize, [(char, x_px), ...]) centred, guaranteed inside frame."""
+    size = fit_fontsize(word, base, max_width)
+    widths = [measure_text_width(c, size) for c in word]
+    total_w = sum(widths)
+    x = (W - total_w) / 2
+    layout = []
+    for ch, wpx in zip(word, widths):
+        layout.append((ch, round(x, 1)))
+        x += wpx
+    return size, layout
+
+
 # ---------------------------------------------------------------- clips
 def _ytdlp_args():
     args = []
@@ -323,14 +602,16 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total):
           f"fps=30,format=yuv420p")
     if style == "marvel_beatsync":
         word = topic.get("word", "HERO")
-        # letters appear one per beat across the whole video
-        beat = 60.0 / 120
-        for li, ch in enumerate(word):
-            appear = li * beat
-            # centre the word: approximate letter width at fontsize 260
-            x = f"(w-{len(word) * 170})/2+{li * 170}"
+        # letters appear one per beat; font auto-fits 92% of frame width
+        # (fixed 260px clipped WAKANDA's W at the left edge)
+        reveals = topic.get("_reveal_times") or letter_reveal_times(
+            word, topic.get("_beat_grid"), total)
+        size, layout = big_word_layout(word)
+        for li, (ch, x_px) in enumerate(layout):
+            appear = reveals[li] if li < len(reveals) else li * 0.5
             vf += "," + _drawtext(
-                ch, 260, "(h-text_h)/2-560", color="white", box=False, x=x,
+                ch, size, "(h-text_h)/2-560", color="white", box=False,
+                x=f"{x_px:.0f}",
                 enable=f"gte(t+{seg_start:.2f}\\,{appear:.2f})")
         vf += "," + _drawtext(topic.get("name", ""), 64, "h-260",
                               color="yellow")
@@ -352,14 +633,23 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total):
 
 
 def compose(style, topic, clips, out_path, workdir, music_path=None,
-            narration_path=None, duration=None):
+            narration_path=None, duration=None, beat_grid=None,
+            music_mode="synth"):
     """Render the final 1080x1920 mp4. Returns Path(out_path)."""
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     total = float(duration or topic.get("duration") or 30)
     seg_len = {"marvel_beatsync": 0.75, "anime_ranking": 2.0,
                "positive_villain": 4.0}[style]
-    plan = segment_plan(total, seg_len)
+    if beat_grid and style in ("marvel_beatsync", "anime_ranking"):
+        plan = beat_segment_plan(total, beat_grid, seg_len)
+        topic = dict(topic, _beat_grid=beat_grid,
+                     _reveal_times=letter_reveal_times(
+                         topic.get("word", ""), beat_grid, total))
+        print(f"[compose] cuts on beat grid ({beat_grid['bpm']} BPM): "
+              f"{len(plan)} segments")
+    else:
+        plan = segment_plan(total, seg_len)
     durations = [probe_duration(c) for c in clips]
     offsets = [spread_offsets(d, max(1, len(plan) // max(1, len(clips)) + 1),
                               seg_len) for d in durations]
@@ -401,10 +691,13 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0",
                     "-i", str(concat_list), "-c", "copy", str(silent)], check=True)
 
-    # audio: supplied music > synth beat; narration mixed on top if present
-    if music_path and Path(music_path).exists():
-        music = Path(music_path)
-        music_input = ["-stream_loop", "-1", "-i", str(music)]
+    # audio: prepared trending/local music > synth beat > off;
+    # narration mixed on top if present (music ducked under voice)
+    if music_mode == "off" and not (music_path and Path(music_path).exists()):
+        music_input = ["-f", "lavfi", "-i",
+                       "anullsrc=channel_layout=stereo:sample_rate=44100"]
+    elif music_path and Path(music_path).exists():
+        music_input = ["-stream_loop", "-1", "-i", str(music_path)]
     else:
         music = synth_beat(workdir / "beat.wav", total,
                            bpm=128 if style == "marvel_beatsync" else 100,
@@ -475,11 +768,47 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
         except Exception as e:  # keep render alive; captions still show
             print(f"[warn] narration failed ({e}); rendering without voice")
             narration = None
-    music = music_path or os.environ.get("EDIT_MUSIC_FILE", "").strip() or None
+    # ---- music: trending pool > local file > synth beat (never fatal)
+    mode = os.environ.get("EDIT_MUSIC", "trending").strip().lower()
+    if mode not in ("trending", "synth", "off"):
+        print(f"[music] unknown EDIT_MUSIC={mode!r}; using trending")
+        mode = "trending"
+    local_file = music_path or os.environ.get("EDIT_MUSIC_FILE", "").strip()
+    music, beat_grid, track = None, None, None
+    if mode != "off":
+        try:
+            src = None
+            if local_file and Path(local_file).exists():
+                src = Path(local_file)
+                track = {"title": Path(local_file).stem, "artist": ""}
+            elif mode == "trending":
+                track = pick_track(
+                    style, os.environ.get("EDIT_MUSIC_TRACK", ""), rng)
+                if track:
+                    print(f"[music] track: {track_credit(track)}")
+                    src = download_music(track, workdir / "music")
+            if src:
+                prepared = prepare_music(
+                    src, float(total), workdir / "music",
+                    start_offset=(track or {}).get("start_offset"))
+                if prepared:
+                    music = prepared[0]
+                    beat_grid = detect_beat_grid(music)
+            if not music:
+                print("[music] trending unavailable; synth beat fallback")
+                track = None
+        except Exception as e:  # music must never kill the render
+            print(f"[music] failed ({e}); synth beat fallback")
+            music, beat_grid, track = None, None, None
     compose(style, topic, clips, out_path, workdir / "render",
-            music_path=music, narration_path=narration, duration=total)
-    script = {"title": topic["title"], "description": topic["description"],
-              "tags": topic["tags"], "style": style}
+            music_path=music, narration_path=narration, duration=total,
+            beat_grid=beat_grid, music_mode=mode)
+    description = topic["description"]
+    if track and music:
+        description += "\n" + track_credit(track)
+    script = {"title": topic["title"], "description": description,
+              "tags": topic["tags"], "style": style,
+              "music": (track_credit(track) if track and music else mode)}
     Path(script_path).write_text(json.dumps(script, indent=1, ensure_ascii=False),
                                  encoding="utf-8")
     print(f"[done] {style}: {out_path} ({Path(out_path).stat().st_size} bytes) "
