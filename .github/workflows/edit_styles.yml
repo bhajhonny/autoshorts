@@ -15,6 +15,15 @@ on:
         description: "Topic / character override (optional)"
         required: false
         default: ""
+      music:
+        description: "Music: trending pool / synth beat / off"
+        type: choice
+        default: trending
+        options: [trending, synth, off]
+      music_track:
+        description: "Force track (pool title, e.g. Love Me; optional)"
+        required: false
+        default: ""
 permissions: {contents: write}
 # Own group (was generate-video, which made edit-styles queue >1h behind a
 # generate run). Rendering now runs in parallel with generate-video; only the
@@ -58,7 +67,8 @@ jobs:
           EDIT_STYLE: ${{ github.event_name == 'workflow_dispatch' && inputs.style || 'random' }}
           EDIT_TOPIC: ${{ github.event_name == 'workflow_dispatch' && inputs.topic || '' }}
           YOUTUBE_COOKIES_FILE: /tmp/cookies.txt
-          # EDIT_MUSIC_FILE: path/to/licensed-track.mp3  # optional, see README
+          EDIT_MUSIC: ${{ github.event_name == 'workflow_dispatch' && inputs.music || 'trending' }}
+          EDIT_MUSIC_TRACK: ${{ github.event_name == 'workflow_dispatch' && inputs.music_track || '' }}
         run: python pipeline/make_edit.py --style "$EDIT_STYLE" --topic "$EDIT_TOPIC" --out out.mp4 --script script.json
       - name: Upload video artifact (recovery copy)
         if: always()
