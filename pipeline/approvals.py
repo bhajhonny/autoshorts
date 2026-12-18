@@ -1,11 +1,11 @@
 """Run every ~10 min: reads Bharat's Telegram taps + YouTube retries.
 
 Publish -> YouTube public + Instagram Reel (+ Facebook Page video if
-FB_PAGE_ID/FB_PAGE_ACCESS_TOKEN set). Bharat's rule when the YouTube
-upload limit is exceeded: Telegram-only -- do NOT publish Instagram or
-Facebook either. Keep the pending entry, retry YouTube on later
-approval runs until it succeeds, then publish the other platforms and
-notify. Reject -> deletes the draft.
+FB_PAGE_ID/FB_PAGE_ACCESS_TOKEN set). Bharat's final rule when the
+YouTube upload limit is exceeded: send to Telegram AND publish to
+Instagram only; YouTube stays pending-retry and is retried on later
+approval runs until it succeeds, then notify (Facebook publishes
+then). Reject -> deletes the draft.
 
 Pending entries may have youtube_id=null (draft upload failed, e.g.
 uploadLimitExceeded): Publish then retries the upload from the hosted
@@ -136,19 +136,21 @@ def publish(key, item, notify, y=None, ig=instagram, fb=facebook,
             **yt_kw):
     """Publish tap. Returns True if entry is fully done (drop it).
 
-    YouTube first: if its upload limit is exceeded (or upload fails),
-    NOTHING publishes anywhere -- Telegram-only, entry kept for
-    automatic YouTube retry. Instagram/Facebook publish only after
-    YouTube succeeds.
+    YouTube first. If its upload limit is exceeded (or upload fails):
+    Instagram only (Bharat's final rule), Facebook held, entry kept
+    for automatic YouTube retry. Normal flow publishes all.
     """
     item["approved"] = True
     yt_ok, yt_msg = try_youtube(item, y=y, **yt_kw)
     lines = [yt_msg]
     if not yt_ok:
-        lines.append("Telegram-only for now: Instagram/Facebook NOT "
-                     "published. Video saved; YouTube retried "
-                     "automatically on approval runs, then all "
-                     "platforms publish.")
+        if not item.get("ig_done"):
+            msg = ig(item)
+            lines.append(msg)
+            item["ig_done"] = "posted" in msg or "skipped" in msg
+        lines.append("Instagram only for now; YouTube saved and "
+                     "retried automatically on approval runs until "
+                     "it succeeds.")
         notify(f"{item.get('title', key)}\n" + "\n".join(lines))
         return False
     done = _publish_rest(key, item, lines, ig=ig, fb=fb)

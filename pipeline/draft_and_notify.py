@@ -11,9 +11,9 @@ was lost. Now:
      retry info), then always send the video to Telegram with
      Publish/Reject buttons and a caption naming the platforms.
 On Publish, approvals.py retries YouTube; if the limit is still hit
-the video stays Telegram-only (NO Instagram/Facebook publish) and
-YouTube is retried on later runs until it succeeds, then the other
-platforms publish.
+it publishes Instagram only (Bharat's final rule), keeps YouTube
+pending-retry, and retries YouTube on later runs until it succeeds
+(Facebook, if configured, publishes then).
 """
 import sys, os, json, time, hashlib, subprocess, requests
 sys.path.insert(0, os.path.dirname(__file__))
@@ -75,8 +75,8 @@ def build_caption(title, desc, vid, upload_error):
     lines.append(f"✅ Publish → {platforms_text()}"
                  + ("" if vid else
                     " (YouTube retried on Publish; if the limit is "
-                    "still exceeded, Telegram-only -- nothing publishes "
-                    "anywhere, video saved and retried automatically)"))
+                    "still exceeded, Instagram only + Telegram, "
+                    "YouTube saved and retried automatically)"))
     lines.append("❌ Reject → delete draft")
     return "\n".join(lines)[:1000]
 
