@@ -1,5 +1,6 @@
 @echo off
-REM ==== EDIT THESE TWO LINES: paste your free keys between the = and the end of the line (no spaces, no quotes) ====
+REM ==== EDIT THESE TWO LINES: paste your free keys after the = (no spaces, no quotes) ====
+REM Leave a line empty if you do not have that key. Do NOT commit real keys to GitHub.
 set GROQ_API_KEY=
 set GEMINI_API_KEY=
 REM Style: 2d = flat cartoon (new), 3d = old blocky

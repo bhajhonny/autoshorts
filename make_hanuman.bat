@@ -1,6 +1,7 @@
 @echo off
-REM ==== EDIT THESE LINES: paste your keys between the = and the end of the line (no spaces, no quotes) ====
+REM ==== EDIT THESE LINES: paste your keys after the = (no spaces, no quotes) ====
 REM Two accounts per AI? Fill the _2 lines too - the studio rotates between them and runs scenes in parallel.
+REM Leave a line empty if you do not have that key. Do NOT commit real keys to GitHub.
 set XAI_API_KEY=
 set XAI_API_KEY_2=
 set GEMINI_API_KEY=

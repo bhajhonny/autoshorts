@@ -1,0 +1,9 @@
+# Pipeline dependencies (GitHub Actions + local)
+kokoro-onnx
+soundfile
+numpy
+requests
+google-api-python-client
+google-auth
+# Only needed locally for pipeline/get_youtube_token.py (one-time setup)
+google-auth-oauthlib

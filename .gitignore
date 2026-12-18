@@ -1,2 +1,28 @@
-hanuman_runs/
+# Secrets — never commit real keys (use GitHub Actions secrets)
+.env
+.env.*
+*.env
+client_secret*.json
+
+# Python
 __pycache__/
+*.pyc
+
+# Node
+node_modules/
+
+# Downloaded models / generated render files
+engine/kokoro.onnx
+engine/voices.bin
+engine/script.json
+engine/story.json
+engine/audio.wav
+engine/seg*.mp4
+engine/tmp_*.mp4
+engine/list.txt
+engine/v_all.mp4
+script.json
+out*.mp4
+tg-*.mp4
+videos/
+hanuman_runs/
