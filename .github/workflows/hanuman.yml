@@ -18,7 +18,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # Manual-only, no state writes: intentionally no concurrency group, so
+      # manual runs may proceed in parallel as before.
+      - name: Install ffmpeg (only if missing)
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Generate script, keyframes and clips
         env:
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}

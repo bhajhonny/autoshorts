@@ -16,9 +16,13 @@ on:
         required: false
         default: ""
 permissions: {contents: write}
+# Own group (was generate-video, which made edit-styles queue >1h behind a
+# generate run). Rendering now runs in parallel with generate-video; only the
+# short publish job below serialises on the shared autoshorts-state group.
 concurrency:
-  group: generate-video
+  group: edit-styles
   cancel-in-progress: false
+  queue: max
 jobs:
   make:
     runs-on: ubuntu-latest
@@ -26,13 +30,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.11"}
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements-edit.txt
       - uses: denoland/setup-deno@v2
         with: {deno-version: v2.x}
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
-      - run: pip install -r requirements.txt
+      - name: Install ffmpeg + fonts (only if missing)
+        run: |
+          command -v ffmpeg >/dev/null && [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ] || (sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core)
+      - run: pip install -r pipeline/requirements-edit.txt
       - name: Write YouTube cookies if provided
         env:
           YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
@@ -61,6 +70,32 @@ jobs:
             script.json
           if-no-files-found: ignore
           retention-days: 3
+  publish:
+    needs: make
+    concurrency:
+      group: autoshorts-state
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Fresh checkout of the branch tip (not the run's starting SHA): this job
+      # only starts once it holds the autoshorts-state lock, so state/ here is
+      # the latest committed state and cannot race approval/generate/edit.
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.ref_name }}"}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements-approval.txt
+      - name: Install ffmpeg (only if missing)
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: pip install -r pipeline/requirements-approval.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: edit-styles-video
+          path: .
       - name: Upload private draft + ask on Telegram
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,6 +110,11 @@ jobs:
         run: |
           git config user.name bot; git config user.email bot@users.noreply.github.com
           git add state
-          git commit -m "state" || exit 0
-          git pull --rebase || true
-          git push || (git pull --rebase && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "state"
+          for i in 1 2 3; do
+            if git pull --rebase && git push; then exit 0; fi
+            git rebase --abort || true
+            sleep $((i * 5))
+          done
+          git pull --rebase && git push
