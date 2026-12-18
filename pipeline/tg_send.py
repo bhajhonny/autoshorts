@@ -9,7 +9,34 @@ TOKEN, CHAT = os.environ.get("TG_TOKEN", "").strip(), os.environ.get("TG_CHAT_ID
 LIMIT = 48 * 1024 * 1024
 API = "https://api.telegram.org/bot%s/" % TOKEN
 
+REPO_LINE = "Repo: bhajhonny/autoshorts"
+
+def with_repo_caption(text="", limit=1024):
+    """Append the exact repo line to a Telegram caption/message.
+
+    Idempotent: existing repo lines are removed first, so applying this
+    twice (or to text that already names the repo) yields one line.
+    Other text is truncated so the result fits ``limit`` (1024 for
+    captions, 4096 for text messages); the repo line is never dropped.
+    """
+    body = "" if text is None else str(text).strip()
+    body = "\n".join(line for line in body.splitlines()
+                      if line.strip() != REPO_LINE).strip()
+    if not body:
+        return REPO_LINE
+    room = limit - len(REPO_LINE) - 2  # blank line before the repo line
+    if room <= 0:
+        return REPO_LINE
+    return body[:room].rstrip() + "\n\n" + REPO_LINE
+
+
 def curl(method, fields, files=None):
+    # Every Telegram caption/text leaving through here names the repo.
+    fields = dict(fields)
+    if fields.get("caption") is not None:
+        fields["caption"] = with_repo_caption(fields["caption"], 1024)
+    if fields.get("text") is not None:
+        fields["text"] = with_repo_caption(fields["text"], 4096)
     cmd = ["curl", "-s", "--max-time", "600", "-X", "POST", API + method]
     for k, v in fields.items(): cmd += ["--form-string", "%s=%s" % (k, v)]
     for k, p in (files or {}).items(): cmd += ["-F", "%s=@%s" % (k, p)]
@@ -20,7 +47,7 @@ def curl(method, fields, files=None):
     return ok
 
 def message(text):
-    return curl("sendMessage", {"chat_id": CHAT, "text": text[:4000], "disable_web_page_preview": "true"})
+    return curl("sendMessage", {"chat_id": CHAT, "text": text, "disable_web_page_preview": "true"})
 
 def duration(p):
     try: return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip())
@@ -37,7 +64,7 @@ def fit(p):
 def send_video(p, caption):
     q = fit(p)
     # document keeps full quality for you to upload; also try an inline-playable video
-    ok = curl("sendDocument", {"chat_id": CHAT, "caption": caption[:1000]}, {"document": q})
+    ok = curl("sendDocument", {"chat_id": CHAT, "caption": caption}, {"document": q})
     return ok
 
 def tail(p, n=25):
