@@ -2,10 +2,10 @@
 
 Publish -> YouTube public + Instagram Reel (+ Facebook Page video if
 FB_PAGE_ID/FB_PAGE_ACCESS_TOKEN set). Bharat's rule when the YouTube
-upload limit is hit: publish Instagram (+Facebook) only, mark YouTube
-pending-retry, and keep retrying YouTube on later approval runs until
-it succeeds, then notify. Reject -> deletes the draft (anything already
-published to Instagram/Facebook stays; the message says so).
+upload limit is exceeded: Telegram-only -- do NOT publish Instagram or
+Facebook either. Keep the pending entry, retry YouTube on later
+approval runs until it succeeds, then publish the other platforms and
+notify. Reject -> deletes the draft.
 
 Pending entries may have youtube_id=null (draft upload failed, e.g.
 uploadLimitExceeded): Publish then retries the upload from the hosted
@@ -119,13 +119,8 @@ def try_youtube(item, y=None, download=download_hosted,
     return True, f"YouTube: public ✅ https://youtu.be/{vid}"
 
 
-def publish(key, item, notify, y=None, ig=instagram, fb=facebook,
-            **yt_kw):
-    """Publish tap. Returns True if entry is fully done (drop it)."""
-    item["approved"] = True
-    yt_ok, yt_msg = try_youtube(item, y=y, **yt_kw)
-    lines = [yt_msg]
-    # Bharat's rule: YouTube limit must not block Instagram/Facebook.
+def _publish_rest(key, item, lines, ig=instagram, fb=facebook):
+    """Instagram/Facebook once YouTube is public. Appends messages."""
     if not item.get("ig_done"):
         msg = ig(item)
         lines.append(msg)
@@ -134,30 +129,62 @@ def publish(key, item, notify, y=None, ig=instagram, fb=facebook,
         msg = fb(item)
         lines.append(msg)
         item["fb_done"] = "posted" in msg or "skipped" in msg
+    return bool(item.get("ig_done") and item.get("fb_done"))
+
+
+def publish(key, item, notify, y=None, ig=instagram, fb=facebook,
+            **yt_kw):
+    """Publish tap. Returns True if entry is fully done (drop it).
+
+    YouTube first: if its upload limit is exceeded (or upload fails),
+    NOTHING publishes anywhere -- Telegram-only, entry kept for
+    automatic YouTube retry. Instagram/Facebook publish only after
+    YouTube succeeds.
+    """
+    item["approved"] = True
+    yt_ok, yt_msg = try_youtube(item, y=y, **yt_kw)
+    lines = [yt_msg]
     if not yt_ok:
-        lines.append("Instagram/Facebook published without YouTube; "
-                     "YouTube will be retried on approval runs until "
-                     "it succeeds.")
+        lines.append("Telegram-only for now: Instagram/Facebook NOT "
+                     "published. Video saved; YouTube retried "
+                     "automatically on approval runs, then all "
+                     "platforms publish.")
+        notify(f"{item.get('title', key)}\n" + "\n".join(lines))
+        return False
+    done = _publish_rest(key, item, lines, ig=ig, fb=fb)
     notify(f"{item.get('title', key)}\n" + "\n".join(lines))
-    if yt_ok and item.get("ig_done") and item.get("fb_done"):
+    if done:
         release_del(item.get("tag"))
-        return True
-    return False  # keep pending (YouTube retry and/or IG/FB retry)
+    return done
 
 
-def retry_pending_youtube(pend, notify, y=None, **yt_kw):
-    """Retry approved entries still waiting on YouTube. Mutates pend."""
+def retry_pending_youtube(pend, notify, y=None, ig=instagram,
+                          fb=facebook, **yt_kw):
+    """Retry approved entries waiting on YouTube. Mutates pend.
+
+    Silent while the limit still blocks; on YouTube success publishes
+    Instagram/Facebook, notifies, and drops the entry when all done.
+    """
     for key in list(pend):
         item = pend[key]
-        if not (item.get("approved")
-                and item.get("youtube_pending_retry")):
+        if not item.get("approved"):
             continue
-        ok, msg = try_youtube(item, y=y, **yt_kw)
-        print(f"[retry] {key}: {msg}")
-        if ok:
-            notify(f"{item.get('title', key)}\n{msg}\n"
-                   "(YouTube retry succeeded after earlier limit.)")
-            if item.get("ig_done", True) and item.get("fb_done", True):
+        if item.get("youtube_pending_retry"):
+            ok, msg = try_youtube(item, y=y, **yt_kw)
+            print(f"[retry] {key}: {msg}")
+            if not ok:
+                continue
+            lines = [msg, "(YouTube retry succeeded after earlier "
+                          "limit.)"]
+            done = _publish_rest(key, item, lines, ig=ig, fb=fb)
+            notify(f"{item.get('title', key)}\n" + "\n".join(lines))
+            if done:
+                release_del(item.get("tag"))
+                del pend[key]
+        elif not (item.get("ig_done") and item.get("fb_done")):
+            lines = []
+            if _publish_rest(key, item, lines, ig=ig, fb=fb):
+                notify(f"{item.get('title', key)}\n" + "\n".join(lines))
                 release_del(item.get("tag"))
                 del pend[key]
     return pend

@@ -67,36 +67,42 @@ class TestClassify(unittest.TestCase):
 
 
 class TestPublishResilience(unittest.TestCase):
-    def test_limit_publishes_ig_only_and_keeps_retry(self):
+    def test_limit_telegram_only_no_ig_publish(self):
         notes = []
         it = item()
+        ig = mock.Mock(return_value="Instagram posted ✅")
+        fb = mock.Mock(return_value="Facebook posted ✅")
         done = ap.publish(
-            "k", it, notes.append, y=FakeYT(),
-            ig=lambda i: "Instagram posted ✅",
-            fb=lambda i: "Facebook skipped (not set)",
+            "k", it, notes.append, y=FakeYT(), ig=ig, fb=fb,
             download=lambda i: "/tmp/v.mp4",
             upload=mock.Mock(side_effect=Exception(
                 "400 uploadLimitExceeded")))
         self.assertFalse(done)                 # entry kept for YT retry
         self.assertTrue(it["approved"])
         self.assertTrue(it["youtube_pending_retry"])
-        self.assertTrue(it["ig_done"])
+        self.assertFalse(it["ig_done"])       # Telegram-only on limit
+        self.assertFalse(it["fb_done"])
+        ig.assert_not_called()
+        fb.assert_not_called()
         self.assertIsNone(it["youtube_id"])
-        self.assertIn("Instagram posted", notes[0])
+        self.assertIn("Telegram-only", notes[0])
         self.assertIn("YouTube pending", notes[0])
 
     def test_retry_succeeds_later_and_notifies(self):
         notes = []
-        it = item(approved=True, ig_done=True, fb_done=True)
+        it = item(approved=True, ig_done=False, fb_done=False)
         pend = {"k": it}
         with mock.patch.object(ap, "release_del") as rd:
             ap.retry_pending_youtube(
                 pend, notes.append, y=FakeYT(),
+                ig=lambda i: "Instagram posted ✅",
+                fb=lambda i: "Facebook skipped (not set)",
                 download=lambda i: "/tmp/v.mp4",
                 upload=lambda y, p, t, d, tags: "newvid1")
         self.assertEqual(pend, {})             # done, entry dropped
         self.assertEqual(it["youtube_id"], "newvid1")
         self.assertIn("public", notes[0])
+        self.assertIn("Instagram posted", notes[0])
         rd.assert_called_once()
 
     def test_retry_still_limited_keeps_entry_silent(self):
