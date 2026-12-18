@@ -36,8 +36,16 @@ subprocess.run(["gh", "release", "create", tag, video, "--title", tag,
 url = f"https://github.com/{repo}/releases/download/{tag}/{os.path.basename(video)}"
 small = "/tmp/tg.mp4"
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-vf", "scale=540:-2",
-                "-c:v", "libx264", "-b:v", "900k", "-c:a", "aac", "-b:a", "96k", small], check=True)
+                "-c:v", "libx264", "-preset", "veryfast", "-b:v", "900k", "-c:a", "aac", "-b:a", "96k", small], check=True)
 caption = f"{title}\n\n{desc[:300]}\n\nPrivate on YouTube: https://studio.youtube.com/video/{vid}/edit"
+# Record the pending draft BEFORE asking on Telegram. Previously pending.json
+# was written after sendVideo, so a fast Publish/Reject tap could be polled by
+# approvals.py before the entry existed; approvals.py then advanced the offset
+# past that tap and the approval was lost. If sendVideo fails, the orphan
+# entry just points at a private draft that is never published.
+p = load("state/pending.json", {})
+p[vid] = {"title": title, "desc": desc, "url": url, "tag": tag}
+save("state/pending.json", p)
 with open(small, "rb") as fh:
     requests.post(f"https://api.telegram.org/bot{tg_token}/sendVideo",
         data={"chat_id": chat, "caption": caption[:1000],
@@ -45,7 +53,4 @@ with open(small, "rb") as fh:
                   {"text": "✅ Publish", "callback_data": "ok:" + vid},
                   {"text": "❌ Reject", "callback_data": "no:" + vid}]]})},
         files={"video": fh}, timeout=300).raise_for_status()
-p = load("state/pending.json", {})
-p[vid] = {"title": title, "desc": desc, "url": url, "tag": tag}
-save("state/pending.json", p)
 print("drafted", vid)
