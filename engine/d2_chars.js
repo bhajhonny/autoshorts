@@ -1,4 +1,5 @@
 // Flat 2D cartoon characters: front view, thick outline, big head, expressive face, 2-bone arms
+import {normExpr,normPose,normHair,normOutfit} from './enums.js';
 export const OUT='#2a1712',LW=6;
 const TAU=Math.PI*2,sin=Math.sin,cos=Math.cos;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -60,8 +61,8 @@ function hairFront(c,s){const h=s.hair,hc=s.hc;if(h==='bald'||!h)return;
   else if(h==='copcap'){c.beginPath();c.moveTo(-134,-470);c.bezierCurveTo(-130,-610,130,-610,134,-470);c.closePath();c.fillStyle='#c8b27a';c.fill();c.lineWidth=LW;c.strokeStyle=OUT;c.stroke();rr(c,-120,-492,240,32,12,'#2a2a30');ell(c,0,-520,17,17,'#ffd23f',4)}
 }
 
-export function drawChar(c,s,st){
-  const t=st.t,ex=EXPR[st.expr]||EXPR.neutral,m=clamp(st.mouth||0,0,1),ph=st.ph||0;
+export function drawChar(c,s,st){s=Object.assign({},s,{hair:normHair(s.hair,'2d','short'),outfit:normOutfit(s.outfit,'shirt')});
+  const t=st.t,ex=EXPR[normExpr(st.expr,'neutral')]||EXPR.neutral,m=clamp(st.mouth||0,0,1),ph=st.ph||0;
   const bobAmp=st.walking?9:3,bob=sin(t*(st.walking?9:2.3)+ph)*bobAmp+(m>0.1?Math.abs(sin(t*8))*3:0);
   c.save();c.translate(st.x,st.y);c.scale(st.flip*st.sc,st.sc);
   ell(c,0,4,125,20,'rgba(0,0,0,.22)',0);
@@ -92,7 +93,7 @@ export function drawChar(c,s,st){
   // neck
   rr(c,-22,bt-30,44,40,10,s.skin,5);
   // arms (after body)
-  const pose=POSE[st.pose]||POSE.idle,hands={};
+  const pose=POSE[normPose(st.pose,'2d','idle')]||POSE.idle,hands={};
   for(const [sd,key] of[[1,'R'],[-1,'L']]){const sx=sd*(bw*0.86),sy=bt+26,[dx,dy]=pose[key](t+(sd>0?0:1.3));const h=ik(sx,sy,sx+dx,sy+dy,sd);limb(c,[sx,sy],h.e,h.h,{sleeve:s.sleeve||top,skin:s.skin,longSleeve:s.longSleeve!==false&&(o==='kurta'||o==='shirt'||o==='suit'||o==='uniform'||o==='saree'),kada:s.kada&&sd>0});hands[key]=[st.flip*st.sc*h.h[0]+st.x,st.sc*(h.h[1]+bob)+st.y]}
   st.hands=hands;
   // head

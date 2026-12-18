@@ -2,8 +2,9 @@
 import json, os, sys, urllib.request, urllib.error, random
 sys.path.insert(0, os.path.dirname(__file__))
 from trends import ideas
+import enums as E
 
-STYLE = os.environ.get("STYLE", "3d").strip().lower()
+STYLE = E.norm_style(os.environ.get("STYLE", "3d"))
 SPEC = open(os.path.join(os.path.dirname(__file__), "script_format_2d.md" if STYLE == "2d" else "script_format.md"), encoding="utf-8").read()
 def _keys(n): return [v for v in (os.environ.get(n, "").strip(), os.environ.get(n + "_2", "").strip(), os.environ.get(n + "_3", "").strip()) if v]
 GROQ_KEYS, GEM_KEYS = _keys("GROQ_API_KEY"), _keys("GEMINI_API_KEY")
@@ -60,11 +61,11 @@ def gem_call(model, prompt, key=None):
              {"Content-Type": "application/json"})
     return json.loads(d["candidates"][0]["content"]["parts"][0]["text"])
 
-SETS = ["square", "class", "bed", "street", "tower", "forest", "rooftop", "beach"]
-CAMS = {"wide", "high", "side", "cuA", "cuB", "pushA", "pushB", "medA", "medB", "lowA", "lowB", "sideA", "sideB", "up"}
-KINDS = {"rain", "rainbow", "hearts", "stars", "notes", "bubbles", "coins", "marbles", "sparkles", "leaves", "snow"}
-PROPS = {"cake", "book", "phone", "ball", "gift", "trophy", "laddoo", "pizza", "paper", "bat", "kite", "balloon", "dog", "cat", "chest", "money", "umbrella", "camera"}
-MOODS = {"day", "dusk", "night", "rainnight", "storm", "stormdusk", "class"}
+SETS = list(E.SET3)
+CAMS = set(E.CAM3)
+KINDS = set(E.TELL_KIND)
+PROPS = set(E.PROP_KIND)
+MOODS = set(E.MOOD)
 
 GENRES = ["high-stakes town rule survival", "supernatural mystery with a loophole twist", "bittersweet sacrifice story",
           "tyrant vs clever kid showdown", "cursed game with a midnight deadline", "secret power with a hidden cost",
@@ -89,7 +90,7 @@ TONES = ["funny and fast", "heartwarming", "tense, then a huge relief", "bitters
 NAMES_A = ["Leo", "Maya", "Ravi", "Finn", "Aiko", "Omar", "Ivy", "Sam", "Nia", "Kai"]
 NAMES_HI_A = ["आरव", "रोहन", "कबीर", "अर्जुन", "विहान", "ईशान", "नील", "अयान"]
 NAMES_HI_B = ["मीरा", "सिया", "आन्या", "तारा", "रिया", "जिया", "नैना", "कियारा"]
-LANGUAGE = os.environ.get("LANGUAGE", "en").strip().lower()
+LANGUAGE = E.norm_lang(os.environ.get("LANGUAGE", "en"))
 HINDI_RULES = """
 LANGUAGE: Write ALL spoken text (every beat "text"), the title and the description in natural, simple, everyday HINDI in Devanagari script (no English letters, no transliteration), like a lively storyteller talking to friends. Short punchy lines (5-10 words). Use Hindi names. The cold open should be like "इस दुनिया में, ..." (In this world, ...). Keep ALL JSON keys and enum values (set, cam, mood, kind, voice, music...) in English exactly as specified. Hashtags may stay in English (#shorts #hindistory).
 """
@@ -100,14 +101,14 @@ LANGUAGE: Write ALL spoken text, title, description, banner texts, ledger rows, 
 NAMES_B = ["Mira", "Theo", "Zoe", "Kofi", "Luna", "Arjun", "Pip", "Nora", "Diego", "Sana"]
 
 
-SETS2 = ["shop", "street", "home", "class", "park", "temple", "rooftop", "office", "village", "market"]
-CAMS2 = {"wide", "two", "twoB", "medA", "medB", "cuA", "cuB", "pushA", "pushB"}
-KINDS2 = {"rain", "hearts", "stars", "sparkles", "notes", "bubbles", "coins", "leaves", "snow", "confetti", "rainbow", "anger", "question", "exclaim", "marbles"}
-PROPS2 = {"cake", "book", "phone", "ball", "gift", "trophy", "laddoo", "pizza", "paper", "bat", "kite", "balloon", "dog", "cat", "chest", "money", "umbrella", "camera", "samosa", "tea", "key", "bell", "cow", "flower"}
-POSES2 = {"idle", "talk", "point", "up", "shrug", "palm", "hold", "wave", "think", "cover", "cross", "hips", "wipe"}
-EXPR2 = {"neutral", "smile", "happy", "sad", "worry", "nervous", "shock", "angry", "determined", "smug", "deadpan", "soft", "wink", "love", "think"}
-HAIR2 = {"short", "long", "bun", "cap", "turban", "tuft", "curly", "white", "bald", "copcap"}
-OUTFIT2 = {"shirt", "kurta", "saree", "tshirt", "uniform", "suit", "dress"}
+SETS2 = list(E.SET2)
+CAMS2 = set(E.CAM2)
+KINDS2 = set(E.TELL_KIND)
+PROPS2 = set(E.PROP_KIND)
+POSES2 = set(E.POSE2)
+EXPR2 = set(E.EXPR)
+HAIR2 = set(E.HAIR2)
+OUTFIT2 = set(E.OUTFIT2)
 GENRES2 = ["a fake-note scam at the dukaan", "a wedding-day disaster", "an exam-night panic", "a cricket match gone wrong", "a nosy-neighbour mystery",
            "a festival (Diwali/Holi) chaos", "a viral-video mix-up", "a scooter that will not start", "a lost-phone hunt", "a family WhatsApp-group fight",
            "a chai-stall rivalry", "a street-dog friendship", "a free-sample customer who cheats", "an electricity-bill shock", "a village fair surprise"]
@@ -127,8 +128,8 @@ def clean_char(d):
         if isinstance(v, str) and len(v) == 4 and v[0] == "#": d[k] = "#" + "".join(ch * 2 for ch in v[1:])
     for k in ("skin", "hc", "top", "bottom", "accent", "capc"):
         if _hex(d.get(k)): o[k] = d[k]
-    if d.get("hair") in HAIR2: o["hair"] = d["hair"]
-    if d.get("outfit") in OUTFIT2: o["outfit"] = d["outfit"]
+    if E.norm_hair(d.get("hair"), "2d"): o["hair"] = E.norm_hair(d.get("hair"), "2d")
+    if E.norm_outfit(d.get("outfit")): o["outfit"] = E.norm_outfit(d.get("outfit"))
     for k in ("glasses", "mustache", "beard", "tilak", "bindi", "fat"):
         if isinstance(d.get(k), bool): o[k] = d[k]
     if o.get("mustache") and "hc" in o: o["mc"] = o["hc"]
@@ -137,34 +138,24 @@ def clean_char(d):
 def validate2d(s):
     bs = s["beats"]; ch = s.get("characters") if isinstance(s.get("characters"), dict) else {}
     s["characters"] = {"A": {"style": "golu"}, "B": clean_char(ch.get("B")), "C": clean_char(ch.get("C"))}
+    if "lang" in s: s["lang"] = E.norm_lang(s.get("lang"))
     assert 3 <= len(bs) <= 40, "bad beat count %d" % len(bs)
     for b in bs:
         assert isinstance(b.get("text"), str) and b["text"].strip() and len(b["text"]) < 160
-        b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
-        b["set"] = b.get("set", "park") if b.get("set", "park") in SETS2 else "park"
-        b["cam"] = b.get("cam", "wide") if b.get("cam", "wide") in CAMS2 else "wide"
-        if b.get("mood") not in MOODS: b.pop("mood", None)
+        # Every LLM enum (voice/set/cam/mood/amb/music/sfx/pose/e/speak/
+        # tell/prop/ambient/fx/xe) normalised with aliases + defaults --
+        # invented values like amb="storm_h" must never crash a render.
+        E.sanitize_beat(b, "2d")
         if b["voice"] != "n" or b.get("speak") in ("B", "C"): b["B"] = b.get("B") or True
-        if b.get("speak") not in ("A", "B", "C"): b.pop("speak", None)
         if b.get("speak") == "C": b["C"] = b.get("C") or True
         for k in ("A", "B", "C"):
             v = b.get(k)
-            if isinstance(v, dict):
-                if v.get("pose") not in POSES2: v.pop("pose", None)
-                if v.get("e") not in EXPR2: v.pop("e", None)
-            elif v is not None and v is not True: b.pop(k)
-        tl = []
-        for t in ([b["tell"]] if isinstance(b.get("tell"), dict) else (b.get("tell") or [])):
-            if isinstance(t, dict) and t.get("kind") in KINDS2:
-                if t.get("who") not in ("A", "B", "C"): t["who"] = "A"
-                if t["who"] == "B": b["B"] = b.get("B") or True
-                tl.append(t)
-        if tl: b["tell"] = tl
-        else: b.pop("tell", None)
-        if b.get("prop") and (not isinstance(b["prop"], dict) or b["prop"].get("kind") not in PROPS2): b.pop("prop", None)
+            if v is not None and v is not True and not isinstance(v, dict): b.pop(k)
+        for t in (b.get("tell") or []):
+            if t.get("who") == "B": b["B"] = b.get("B") or True
+            if t.get("who") == "C": b["C"] = b.get("C") or True
         if "icon" in b and (not isinstance(b["icon"], str) or not b["icon"] or len(b["icon"]) > 8): b.pop("icon", None)
         if "banner" in b: b["banner"] = str(b["banner"])[:40]
-        if b.get("ambient") not in ("snow", "leaves", "sparkles", "bubbles"): b.pop("ambient", None)
         u = b.get("ui")
         if isinstance(u, dict):
             nu = {}
@@ -209,18 +200,15 @@ def validate(s):
     ch = s.setdefault("characters", {})
     if not isinstance(ch.get("A"), dict): ch["A"] = {"hair": "spiky", "hc": "#22202a", "torso": "#2f6fd8", "legs": "#3a3e4c"}
     ch["A"].pop("style", None)
+    E.sanitize_characters(ch, "3d")
+    if "lang" in s: s["lang"] = E.norm_lang(s.get("lang"))
     assert 15 <= len(bs) <= 65, "bad beat count %d" % len(bs)
     for b in bs:
         assert b["text"].strip() and len(b["text"]) < 150
-        b["voice"] = b.get("voice", "n") if b.get("voice", "n") in ("n", "m", "t") else "n"
-        b["set"] = b.get("set", "square") if b.get("set", "square") in SETS else "square"
-        b["cam"] = b.get("cam", "wide") if b.get("cam", "wide") in CAMS else "wide"
-        if b.get("mood") not in MOODS: b.pop("mood", None)
-        for t in ([b["tell"]] if isinstance(b.get("tell"), dict) else (b.get("tell") or [])):
-            if t.get("kind") not in KINDS: t["kind"] = "rain"
-        if b.get("prop") and (not isinstance(b["prop"], dict) or b["prop"].get("kind") not in PROPS): b.pop("prop", None)
+        # amb/music/sfx/pose/e/xe/speak were previously NOT checked here:
+        # amb="storm_h" reached engine/story.py and crashed run #84.
+        E.sanitize_beat(b, "3d")
         if "icon" in b and (not isinstance(b["icon"], str) or not b["icon"] or len(b["icon"]) > 8): b.pop("icon", None)
-        if b.get("ambient") not in ("snow", "leaves", "sparkles", "bubbles"): b.pop("ambient", None)
     # auto-repair: at least 3 locations, no camera used 3 beats in a row
     if len({b["set"] for b in bs}) < 2:
         other = [x for x in SETS if x != bs[0]["set"]][0]; n = len(bs)

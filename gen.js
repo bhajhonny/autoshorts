@@ -1,4 +1,5 @@
 // Compiles a high-level script (script.json beats) into engine specs.
+import {normSet,normCam,normMood,normPose,normExpr,normSpeak,normTellKind,normWho,normAmbient,normFx,sanitizeBeat} from './engine/enums.js';
 const R=(p,l,fov=50,x={})=>Object.assign({p,l,fov},x);
 const CU=(id,d=3.8,a=0,h=4.3,o={})=>A=>{const s=A[id];if(!s)return R([0,4,10],[0,3,0]);const ry=(s.ry||0)+a;const y=s.y||0;
   return R([s.p[0]+Math.sin(ry)*d,y+h,s.p[1]+Math.cos(ry)*d],[s.p[0],y+(o.ly??3.9),s.p[1]],o.fov??42,{dolly:o.dolly})};
@@ -22,7 +23,7 @@ const HIGH={square:R([0,22,14],[0,2,0],60),class:R([0,12,8],[0,2,-6],60),bed:R([
   forest:R([0,22,14],[0,2,0],60),rooftop:R([0,20,12],[0,1,0],60),beach:R([0,22,14],[0,2,0],60)};
 const SIDE={square:R([-14,5,14],[0,4,0],54,{p2:[14,5,14],dolly:0}),class:R([8,4.6,-6.5],[0,3.4,-6.5],52),bed:R([-5,4,5],[1,2.6,0],50),street:R([4.5,3.8,-7],[-3,3.6,-9],54),tower:R([-16,5,10],[0,4,0],54,{p2:[16,5,10],dolly:0}),
   forest:R([-14,5,12],[0,4.5,2],54,{p2:[14,5,12],dolly:0}),rooftop:R([-13,4.5,10],[0,5,0],56,{p2:[13,4.5,10],dolly:0}),beach:R([-14,4.5,12],[0,4.5,2],54,{p2:[14,4.5,12],dolly:0})};
-function cam(name,set){
+function cam(name,set){name=normCam(name);set=normSet(set);
   switch(name){
     case 'wide':return WIDE[set];case 'high':return HIGH[set];case 'side':return SIDE[set];
     case 'cuA':return CU('kai',3.8,0,4.3,{fov:38});case 'cuB':return CU('mom',3.8,0,4.5,{fov:40,ly:4.0});
@@ -37,8 +38,8 @@ function cam(name,set){
 const FIN={mood:'storm',skyc:1,cdark:true,rain:0.7,threads:1,glow:0.7,crowd:true,shake:0.1};
 export function buildSpec(script){
   return script.beats.map(b=>{
-    const set=b.set||'square',sl=SLOT[set],act={};
-    const mk=(w,def)=>{const o=Object.assign({},def||{}),s=sl[w];const pose=o.pose||'idle',e=o.e||'neutral';
+    sanitizeBeat(b,'3d');const set=b.set,sl=SLOT[set]||SLOT.square,act={};
+    const mk=(w,def)=>{const o=Object.assign({},def||{}),s=sl[w];const pose=normPose(o.pose,'3d','idle'),e=normExpr(o.e,'neutral');
       const ex={};if(o.to)ex.to=o.to;if(o.arms)ex.arms=o.arms;if(o.hx!=null)ex.hx=o.hx;
       let p=o.p||s[0],ry=o.ry??s[1];
       if(set==='bed'&&w==='A'){if(pose==='lie'){p=[0,1.0];ex.y=2.3}else ex.y=0.8}
@@ -46,15 +47,15 @@ export function buildSpec(script){
     act.kai=mk('A',b.A);if(b.B)act.mom=mk('B',b.B===true?{}:b.B);
     const nm={A:'kai',B:'mom',extras:'extras',all:'extras'};
     const sp={set,act,cams:cam(b.cam||'wide',set)};
-    if(b.speak)sp.speak=nm[b.speak];
-    const cl=[],fxl=[];(b.tell?[].concat(b.tell):[]).forEach(t=>{if(t.kind&&t.kind!=='rain'){fxl.push({kind:t.kind,on:nm[t.who||'A']||'kai',at:t.at??0.6});return}cl.push({on:nm[t.who||'A'],at:t.at??0.8,a:t.a??1,rain:t.rain!==false,dark:t.dark?1:undefined,fl:t.dark?0.5:undefined,only:t.only})});
-    if(b.ambient)fxl.push({kind:b.ambient,on:'scene',at:0});
+    if(b.speak)sp.speak=nm[normSpeak(b.speak)]||'kai';
+    const cl=[],fxl=[];(b.tell?[].concat(b.tell):[]).forEach(t=>{const kind=normTellKind(t.kind,'rain'),who=normWho(t.who);if(kind!=='rain'){fxl.push({kind,on:nm[who]||'kai',at:t.at??0.6});return}cl.push({on:nm[who]||'kai',at:t.at??0.8,a:t.a??1,rain:t.rain!==false,dark:t.dark?1:undefined,fl:t.dark?0.5:undefined,only:t.only})});
+    if(normAmbient(b.ambient))fxl.push({kind:normAmbient(b.ambient),on:'scene',at:0});
     if(fxl.length)sp.fx=fxl;
-    if(b.mood&&['day','dusk','night','rainnight','storm','stormdusk','class'].includes(b.mood))sp.mood=b.mood;
+    if(normMood(b.mood))sp.mood=normMood(b.mood);
     if(cl.length)sp.cl=cl;
     if(set==='square'||set==='street'||set==='class')sp.cu=b.cu||[1,1];
     if(set==='street')sp.rain=1;
-    if(b.fx&&typeof b.fx==='string'||b.fx&&typeof b.fx==='object'){const f=b.fx;if(f==='finale')Object.assign(sp,FIN);else Object.assign(sp,f)}
+    if(b.fx&&typeof b.fx==='string'){if(normFx(b.fx)==='finale')Object.assign(sp,FIN)}else if(b.fx&&typeof b.fx==='object'){const f=Object.assign({},b.fx);if(normMood(f.mood))f.mood=normMood(f.mood);else delete f.mood;Object.assign(sp,f)}
     if(b.flash)sp.flash=b.flash;
     return sp});
 }

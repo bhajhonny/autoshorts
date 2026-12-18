@@ -27,8 +27,9 @@ class TestTopics(unittest.TestCase):
     def test_resolve_style(self):
         self.assertIn(es.resolve_style("random", random.Random(1)), es.STYLES)
         self.assertEqual(es.resolve_style("anime_ranking"), "anime_ranking")
-        with self.assertRaises(ValueError):
-            es.resolve_style("nope")
+        # Invented styles fall back instead of crashing the run.
+        self.assertIn(es.resolve_style("nope", random.Random(1)), es.STYLES)
+        self.assertEqual(es.resolve_style(" Anime "), "anime_ranking")
 
 
 class TestTiming(unittest.TestCase):

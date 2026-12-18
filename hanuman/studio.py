@@ -70,10 +70,24 @@ def setup_logging(path):
 
 def validate(cfg):
     assert cfg.topic.strip(), "topic is required"
-    assert cfg.aspect in ("9:16", "16:9"), "aspect must be 9:16 or 16:9"
-    assert cfg.provider in ("grok", "gemini", "hybrid"), "provider must be grok, gemini or hybrid"
-    assert 3 <= cfg.duration <= 15, "duration must be 3-15 seconds"
-    assert 1 <= cfg.scenes <= 30, "scenes must be 1-30"
+    # Enum config: normalise case/whitespace + aliases, fall back to a
+    # sensible default instead of crashing on an invented value.
+    cfg.aspect = {"9:16": "9:16", "vertical": "9:16", "portrait": "9:16",
+                  "16:9": "16:9", "horizontal": "16:9",
+                  "landscape": "16:9"}.get(str(cfg.aspect or "").strip().lower(), "9:16")
+    cfg.provider = {"grok": "grok", "xai": "grok", "gemini": "gemini",
+                    "google": "gemini", "hybrid": "hybrid",
+                    "both": "hybrid", "auto": "hybrid"}.get(
+                        str(cfg.provider or "").strip().lower(), "hybrid")
+    cfg.fmt = "long" if str(cfg.fmt or "").strip().lower() in (
+        "long", "chaptered", "full") else "short"
+    cfg.lang = "en" if str(cfg.lang or "").strip().lower() in (
+        "en", "english") else "hi"
+    cfg.resolution = {"360p": "360p", "480p": "480p", "720p": "720p",
+                      "1080p": "1080p", "4k": "4k"}.get(
+                          str(cfg.resolution or "").strip().lower(), "720p")
+    cfg.duration = max(3, min(15, int(cfg.duration or 8)))
+    cfg.scenes = max(1, min(30, int(cfg.scenes or 4)))
 
 
 def provider_order(cfg, provs, i):

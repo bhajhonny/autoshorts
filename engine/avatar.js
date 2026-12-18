@@ -1,4 +1,5 @@
 import {THREE,rb,bx,cyl,mat,mesh,sph,BLACK,WHITE,clamp,lerp,ease} from './lib.js';
+import {normHair,normCharStyle,normPose,normExpr} from './enums.js';
 
 
 // ---- "Golu Bhaiyaa": original desi hero (cream kurta, green Nehru jacket, checked gamchha, mustache, wavy quiff)
@@ -54,7 +55,7 @@ function addGolu(A,o,torso,head,root){
   A.legs.forEach(l=>{l.add(mesh(rb(0.72,0.1,0.34,0.04),brown,0,-1.12,0.38));});
 }
 
-export function makeAvatar(o={}){
+export function makeAvatar(o={}){o=Object.assign({},o);o.hair=normHair(o.hair,'3d','cap');o.style=normCharStyle(o.style);
   o=Object.assign({skin:0xf1c49b,hair:'cap',hc:0x2a2230,torso:0x1f3d8f,legs:0x454b5c,tie:0xc0202a,badge:true,robe:null,trim:0xffd23f,glasses:false,shoes:0x24242c,scale:1,stone:false},o);
   const root=new THREE.Group();const A={root};
   const skinM=mat(o.skin,{r:0.75});const torsoM=mat(o.torso,{r:0.6});
@@ -149,7 +150,7 @@ export const EXPR={
 
 // pose: returns joint targets. ph = seconds of animation, lr = left/right
 export function applyAvatar(A,st,t,env,uBeat,ph){
-  const P=st.pose||'idle';const sw=Math.sin(ph*2.0);
+  const P=normPose(st.pose,'3d','idle');const sw=Math.sin(ph*2.0);
   let aR=[0.08,0.1],aL=[0.08,0.1],lR=0,lL=0,lean=0,bob=0,sit=false,ry=st.ry||0,rx=0,rootY=st.y||0;
   const s7=Math.sin(ph*8.5);
   switch(P){
@@ -181,7 +182,7 @@ export function applyAvatar(A,st,t,env,uBeat,ph){
   A.root.scale.setScalar(A.baseScale*(st.sc||1));
   A.torso.rotation.x=lean+(st.lean||0);
   A.head.rotation.set(st.hx||0,st.hy||0,st.hz||0);
-  const E=EXPR[st.e||'neutral']||EXPR.neutral;
+  const E=EXPR[normExpr(st.e,'neutral')]||EXPR.neutral;
   // blink
   const bl=((t*1.0+(st.seed||0)*0.37)%3.1)>3.0?0.08:1;
   A.eyes.forEach(e=>e.scale.set(E.ex,Math.max(0.06,E.ey*bl*(st.eo??1)),1));

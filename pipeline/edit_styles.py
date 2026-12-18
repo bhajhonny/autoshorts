@@ -42,6 +42,9 @@ import time
 import wave
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enums as E
+
 W, H = 1080, 1920
 STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain")
 FONT_CANDIDATES = [
@@ -96,6 +99,9 @@ VILLAINS = [
 def pick_topic(style, topic_override="", rng=None):
     """Return a topic dict: title/description/tags/queries + style fields."""
     rng = rng or random.Random()
+    style = E.norm_edit_style(style)
+    if style == "random":
+        style = rng.choice(STYLES)
     topic_override = (topic_override or "").strip()
     if style == "marvel_beatsync":
         name, word = rng.choice(MARVEL)
@@ -142,15 +148,15 @@ def pick_topic(style, topic_override="", rng=None):
                                "Clips: Marvel official trailers/scenes, short "
                                "segments. #marvel #mcu #villain #shorts",
                 "tags": ["marvel", "mcu", name.lower(), "villain", "shorts"]}
-    raise ValueError(f"unknown style {style!r}; choose from {STYLES} or 'random'")
+    # Unreachable after norm_edit_style, but never crash on an invented style.
+    return pick_topic(rng.choice(STYLES), topic_override, rng)
 
 
 def resolve_style(style, rng=None):
-    style = (style or "random").strip().lower()
-    if style in ("", "random"):
+    """Normalise an edit style; unknown/invented -> random, never crash."""
+    style = E.norm_edit_style(style)
+    if style == "random":
         return (rng or random.Random()).choice(STYLES)
-    if style not in STYLES:
-        raise ValueError(f"unknown style {style!r}; choose from {STYLES} or 'random'")
     return style
 
 
@@ -328,7 +334,7 @@ def pick_track(style, override="", rng=None, pool=None):
     even for a style whose own list lacks it.
     """
     pool = load_music_pool() if pool is None else pool
-    tracks = pool.get(style) or [t for v in pool.values() for t in v]
+    tracks = pool.get(E.norm_edit_style(style)) or [t for v in pool.values() for t in v]
     if not tracks:
         return None
     override = (override or "").strip()
@@ -708,6 +714,7 @@ def _drawtext(text, size, y, color="white", enable=None, x="(w-text_w)/2",
 
 def _segment_filter(style, topic, seg_index, seg_start, seg_len, total):
     """ffmpeg -vf chain for one segment."""
+    style = E.norm_edit_style(style)
     watermark = os.environ.get("EDIT_WATERMARK", "AutoShorts")
     wm = _drawtext(watermark, 44, "h-110", color="white@0.75", box=False,
                    x="w-text_w-40")
@@ -766,8 +773,11 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     total = float(duration or topic.get("duration") or 30)
+    style = E.norm_edit_style(style)
+    if style == "random":
+        style = "marvel_beatsync"
     seg_len = {"marvel_beatsync": 0.75, "anime_ranking": 2.0,
-               "positive_villain": 4.0}[style]
+               "positive_villain": 4.0}.get(style, 2.0)
     if beat_grid and style in ("marvel_beatsync", "anime_ranking"):
         plan = beat_segment_plan(total, beat_grid, seg_len)
         topic = dict(topic, _beat_grid=beat_grid,
@@ -896,10 +906,7 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
             print(f"[warn] narration failed ({e}); rendering without voice")
             narration = None
     # ---- music: trending pool > local file > synth beat (never fatal)
-    mode = os.environ.get("EDIT_MUSIC", "trending").strip().lower()
-    if mode not in ("trending", "synth", "off"):
-        print(f"[music] unknown EDIT_MUSIC={mode!r}; using trending")
-        mode = "trending"
+    mode = E.norm_edit_music(os.environ.get("EDIT_MUSIC", "trending"))
     local_file = music_path or os.environ.get("EDIT_MUSIC_FILE", "").strip()
     music, beat_grid, track = None, None, None
     if mode != "off":

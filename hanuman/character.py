@@ -42,9 +42,22 @@ LOCATIONS = {
 }
 
 
+_LOCATION_ALIASES = {
+    "temple": "ancient temple courtyard", "temple courtyard": "ancient temple courtyard",
+    "courtyard": "ancient temple courtyard", "sanctum": "temple sanctum",
+    "inner sanctum": "temple sanctum", "river": "morning river ghat",
+    "ghat": "morning river ghat", "riverbank": "morning river ghat",
+    "mountain": "sacred mountain sanctuary", "himalayas": "sacred mountain sanctuary",
+    "sanctuary": "sacred mountain sanctuary", "grove": "himalayan grove",
+    "forest": "himalayan grove", "garden": "himalayan grove",
+}
+
+
 def resolve_location(name):
-    """Known name -> rich description; anything else is used as a free-form description."""
-    key = (name or "").strip().lower()
+    """Known name/alias -> rich description; anything else is used as a
+    free-form description. Never raises on invented locations."""
+    key = " ".join(str(name or "").strip().lower().replace("_", " ").replace("-", " ").split())
+    key = _LOCATION_ALIASES.get(key, key)
     return LOCATIONS.get(key, name or LOCATIONS["ancient temple courtyard"])
 
 

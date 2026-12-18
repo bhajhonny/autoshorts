@@ -226,8 +226,12 @@ class GrokProvider(Provider):
     def video(self, req, out_path):
         has_ff = req.first_frame is not None
         body = {"model": self.video_model, "prompt": req.prompt[:4000],
-                "duration": _clamp(req.duration, 1, 15), "aspect_ratio": req.aspect,
-                "resolution": req.resolution, "generate_audio": req.audio}
+                "duration": _clamp(req.duration, 1, 15),
+                "aspect_ratio": req.aspect if req.aspect in ("9:16", "16:9") else "9:16",
+                "resolution": (str(req.resolution or "").strip().lower()
+                               if str(req.resolution or "").strip().lower()
+                               in ("360p", "480p", "720p", "1080p") else "720p"),
+                "generate_audio": req.audio}
         if has_ff:
             body["image"] = {"url": _data_url(req.first_frame, req.first_frame_mime)}
         if req.reference:
@@ -341,7 +345,8 @@ class GeminiProvider(Provider):
         open(out_path, "wb").write(http("GET", uri, self._h(key), timeout=300, raw=True))
 
     def video(self, req, out_path, previous_id=None, prefer=None):
-        res = req.resolution if req.resolution in ("360p", "720p", "1080p", "4k") else "720p"
+        res = str(req.resolution or "").strip().lower()
+        res = res if res in ("360p", "720p", "1080p", "4k") else "720p"
         dur = _clamp(req.duration, 3, 15)
         inputs, tags = [], ""
         if req.first_frame is not None and req.reference:
@@ -383,6 +388,10 @@ def build_providers(names=None):
     """Instantiate providers and keep only those that have at least one API key."""
     out = {}
     for n in names or PROVIDERS:
+        n = str(n or "").strip().lower()
+        if n not in PROVIDERS:
+            log.warning("unknown provider %r - skipped", n)
+            continue
         p = PROVIDERS[n]()
         if p.available:
             out[n] = p
