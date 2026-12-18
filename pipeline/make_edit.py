@@ -6,8 +6,10 @@ Usage:
   python pipeline/make_edit.py --style positive_villain --topic Thanos
   python pipeline/make_edit.py --style random --synthetic   # local test
 
-Env: EDIT_MUSIC_FILE (licensed track path, optional),
-     EDIT_WATERMARK, YOUTUBE_COOKIES_FILE (optional Netscape cookies).
+Env: EDIT_MUSIC_FILE (licensed track path, optional), EDIT_WATERMARK.
+Downloads are cookie-free first (mweb + PO Token via the local bgutil
+POT server, then android_vr/web_embedded/tv); YOUTUBE_COOKIES_FILE is
+an optional last fallback only. See edit_styles.ytdlp_attempts.
 Output defaults out.mp4 + script.json, matching draft_and_notify.py.
 """
 import argparse

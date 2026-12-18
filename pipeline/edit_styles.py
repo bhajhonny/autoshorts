@@ -40,6 +40,17 @@ the upload API -- a downloaded trending track is just commercial music in
 the file. Expect possible Content ID claims / revenue sharing on YouTube
 and muting or blocks on Instagram/Facebook. Bharat's Telegram approval
 tap is the gate; EDIT_MUSIC=synth is the zero-claim option.
+
+Downloads (clips + music) are cookie-free first: yt-dlp runs through a
+client ladder -- mweb with a GVS PO Token (bgutil-ytdlp-pot-provider
+plugin + local POT server on 127.0.0.1:4416), then android_vr,
+web_embedded and tv (no PO Token needed). Cookies are NOT required:
+YOUTUBE_COOKIES_FILE, if present, is only a last fallback attempt
+(mweb + cookies + POT), because flagged cookies can hurt more than
+help. Env knobs: YTDLP_CLIENTS (comma list overriding the ladder),
+YTDLP_USE_COOKIES=auto|never|first (default auto = last),
+YTDLP_POT_BASE_URL (default http://127.0.0.1:4416),
+YTDLP_MAX_ATTEMPTS, YTDLP_CLIENT_BACKOFF_SECONDS.
 """
 import concurrent.futures
 import json
@@ -482,12 +493,14 @@ def track_credit(track):
 
 def _music_candidates(query, per_query):
     """yt-dlp flat search -> [{id,title,uploader,url}], [] on failure."""
-    cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-           "--no-playlist", "--flat-playlist", "-J",
-           f"ytsearch{per_query}:{query}"]
+    proc = _run_ytdlp(["--no-playlist", "--flat-playlist", "-J",
+                       f"ytsearch{per_query}:{query}"],
+                      timeout=180, label=f"music search {query!r}",
+                      is_success=_search_ok)
+    if proc is None:
+        print(f"[music] search failed on every client: {query}")
+        return []
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=180)
         data = json.loads(proc.stdout or "{}")
     except Exception as e:
         print(f"[music] search failed ({e})")
@@ -529,24 +542,24 @@ def download_music(track, outdir, per_query=8):
             print(f"[music] match: {cand['title']!r} "
                   f"by {cand['uploader']!r}")
             before = set(outdir.glob("music*.*"))
-            cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-                   "--no-playlist",
-                   "-f", "bestaudio[ext=m4a]/bestaudio/best",
-                   "--max-filesize", "40M",
-                   "--match-filter", "duration < 900",
-                   "-o", str(outdir / f"music{qi}_%(id)s.%(ext)s"),
-                   cand["url"]]
-            try:
-                proc = subprocess.run(cmd, capture_output=True, text=True,
-                                      timeout=420)
-            except Exception as e:
-                print(f"[music] yt-dlp failed ({e})")
-                continue
-            for line in (proc.stdout + proc.stderr).splitlines()[-3:]:
-                print("[yt-dlp]", line[:200])
-            got = sorted((p for p in outdir.glob("music*.*")
-                          if p not in before and p.stat().st_size > 20000),
-                         key=lambda p: p.stat().st_mtime)
+
+            def got_music():
+                return sorted(
+                    (p for p in outdir.glob("music*.*")
+                     if p not in before and p.suffix != ".part"
+                     and p.stat().st_size > 20000),
+                    key=lambda p: p.stat().st_mtime)
+
+            _run_ytdlp(["--no-playlist",
+                        "-f", "bestaudio[ext=m4a]/bestaudio/best",
+                        "--max-filesize", "40M",
+                        "--match-filter", "duration < 900",
+                        "-o", str(outdir / f"music{qi}_%(id)s.%(ext)s"),
+                        cand["url"]],
+                       timeout=420, label=f"music {cand['title']!r}",
+                       is_success=lambda proc: bool(got_music()),
+                       on_failure=lambda: _clean_partials(outdir, "music"))
+            got = got_music()
             if got:
                 return got[0]
             print("[music] matched candidate download produced no file; "
@@ -792,19 +805,209 @@ def fit_wrapped_text(text, base=72, max_width=None, max_lines=3):
 
 
 # ---------------------------------------------------------------- clips
-def _ytdlp_args():
+# ------------------------------------------------- yt-dlp client ladder
+# Cookie-free first (Bharat: skip adding cookies). edit-styles run #7
+# was bot-blocked on every download ("Sign in to confirm you're not a
+# bot") with yt-dlp's default clients and flagged cookies present.
+# Per yt-dlp's PO Token Guide, the recommended setup is the mweb
+# client plus a GVS PO Token from a provider plugin; we use
+# bgutil-ytdlp-pot-provider (pip plugin + local HTTP server on
+# 127.0.0.1:4416, started by the workflow). android_vr, web_embedded
+# and tv need no PO Token, so they are the cookie-free fallbacks.
+# visionos is deliberately dropped. Cookies, if a file is present,
+# are only the LAST attempt (mweb + cookies + POT): flagged cookies
+# can make bot-checks worse, not better. Caveat: a PO Token does not
+# bypass IP-based login restrictions -- datacenter IPs may still be
+# bot-checked, which is exactly why the ladder tries several clients.
+YTDLP_DEFAULT_CLIENTS = ("mweb", "android_vr", "web_embedded", "tv")
+YTDLP_POT_CLIENTS = frozenset({"mweb", "web"})
+YTDLP_DEFAULT_POT_BASE_URL = "http://127.0.0.1:4416"
+_BOT_CHECK_MARKERS = ("sign in to confirm", "not a bot",
+                      "login_required", "confirm you're not a bot",
+                      "confirm you’re not a bot")
+_DEFINITIVE_MARKERS = ("video unavailable", "private video",
+                       "this video is no longer available",
+                       "removed by the uploader", "account associated "
+                       "with this video has been terminated")
+
+
+def _cookies_file(env=None):
+    env = os.environ if env is None else env
+    cookies = (env.get("YOUTUBE_COOKIES_FILE") or "").strip()
+    if cookies and Path(cookies).exists() \
+            and Path(cookies).stat().st_size > 0:
+        return cookies
+    return ""
+
+
+def ytdlp_attempts(env=None):
+    """Ordered yt-dlp attempts: [{client, cookies, label}, ...].
+
+    Cookie-free ladder first; a cookies attempt (mweb + POT) is
+    appended last when YTDLP_USE_COOKIES=auto (default) and a cookies
+    file exists, prepended when =first, and omitted when =never.
+    YTDLP_CLIENTS (comma list) overrides the cookie-free clients;
+    visionos is always dropped.
+    """
+    env = os.environ if env is None else env
+    raw = (env.get("YTDLP_CLIENTS") or "").strip()
+    clients = []
+    for c in (raw.split(",") if raw else YTDLP_DEFAULT_CLIENTS):
+        c = c.strip().lower()
+        if c and c != "visionos" and c not in clients:
+            clients.append(c)
+    if not clients:
+        clients = list(YTDLP_DEFAULT_CLIENTS)
+    attempts = [{"client": c, "cookies": False, "label": c}
+                for c in clients]
+    mode = (env.get("YTDLP_USE_COOKIES") or "auto").strip().lower()
+    if mode not in ("auto", "never", "first"):
+        print(f"[yt-dlp] ignoring invalid YTDLP_USE_COOKIES={mode!r} "
+              "(want auto|never|first); using auto")
+        mode = "auto"
+    if mode != "never" and _cookies_file(env):
+        cookie_attempt = {"client": "mweb", "cookies": True,
+                          "label": "mweb+cookies"}
+        if mode == "first":
+            attempts.insert(0, cookie_attempt)
+        else:
+            attempts.append(cookie_attempt)
+    return attempts
+
+
+def _ytdlp_args(attempt=None, env=None):
+    """yt-dlp args for one ladder attempt (default: first attempt)."""
+    env = os.environ if env is None else env
+    if attempt is None:
+        attempt = ytdlp_attempts(env)[0]
     # Hard socket timeout: a stalled download must fail fast, never hang
-    # the render (movie run #27 hung 30m+ with no timeouts).
-    args = ["--socket-timeout", "30", "--retries", "3"]
-    cookies = os.environ.get("YOUTUBE_COOKIES_FILE", "").strip()
-    if cookies and Path(cookies).exists() and Path(cookies).stat().st_size > 0:
-        args += ["--cookies", cookies]
+    # the render (movie run #27 hung 30m+ with no timeouts). Low retry
+    # counts: a bot-check on one client should move to the next client
+    # quickly, not burn minutes retrying the same client.
+    args = ["--socket-timeout", "30", "--retries", "2",
+            "--extractor-retries", "1", "--fragment-retries", "2",
+            "--extractor-args",
+            f"youtube:player_client={attempt['client']}"]
+    if attempt["client"] in YTDLP_POT_CLIENTS:
+        pot_url = (env.get("YTDLP_POT_BASE_URL")
+                   or YTDLP_DEFAULT_POT_BASE_URL).strip()
+        if pot_url.lower() not in ("", "none", "off"):
+            args += ["--extractor-args",
+                     f"youtubepot-bgutilhttp:base_url={pot_url}"]
+    if attempt.get("cookies"):
+        cookies = _cookies_file(env)
+        if cookies:
+            args += ["--cookies", cookies]
     for runtime in ("deno", "node"):
         exe = shutil.which(runtime)
         if exe:
             args += ["--js-runtimes", runtime]
             break
     return args
+
+
+def _is_bot_check(text):
+    text = (text or "").lower()
+    return any(m in text for m in _BOT_CHECK_MARKERS)
+
+
+def _is_definitive_failure(text):
+    """Unavailable/private/removed: no other client will fix it."""
+    text = (text or "").lower()
+    return any(m in text for m in _DEFINITIVE_MARKERS)
+
+
+def _search_ok(proc):
+    """Flat search succeeded if it returned parseable JSON entries
+    (zero entries is a real answer; a bot-check returns no JSON)."""
+    if proc is None or proc.returncode != 0:
+        return False
+    try:
+        return "entries" in json.loads(proc.stdout or "{}")
+    except Exception:
+        return False
+
+
+def _clean_partials(outdir, prefix):
+    for p in Path(outdir).glob(f"{prefix}*.part"):
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def _run_ytdlp(extra_args, timeout, label, is_success=None,
+               on_failure=None):
+    """Run yt-dlp through the client ladder for ONE candidate.
+
+    Total attempts are capped at the ladder length (YTDLP_MAX_ATTEMPTS
+    can lower it) and `timeout` is the total budget across attempts,
+    so one candidate can never explode into 5 x timeout. Bot-checks
+    move to the next client after a short backoff
+    (YTDLP_CLIENT_BACKOFF_SECONDS, default 2, max 10). Returns the
+    successful CompletedProcess, or None if every attempt failed.
+    """
+    attempts = ytdlp_attempts()
+    try:
+        cap = int(os.environ.get("YTDLP_MAX_ATTEMPTS") or 0)
+    except ValueError:
+        cap = 0
+    if cap > 0:
+        attempts = attempts[:cap]
+    try:
+        backoff = float(os.environ.get(
+            "YTDLP_CLIENT_BACKOFF_SECONDS") or 2)
+    except ValueError:
+        backoff = 2.0
+    backoff = min(max(backoff, 0.0), 10.0)
+    deadline = time.monotonic() + timeout
+    for i, attempt in enumerate(attempts, 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 5:
+            print(f"[yt-dlp] {label}: time budget exhausted after "
+                  f"{i - 1} attempt(s)")
+            break
+        print(f"[yt-dlp] {label}: attempt {i}/{len(attempts)} "
+              f"client={attempt['label']} "
+              f"cookies={'yes' if attempt['cookies'] else 'no'}")
+        cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(attempt),
+               *extra_args]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=remaining)
+        except Exception as e:
+            print(f"[yt-dlp] {label}: client={attempt['label']} "
+                  f"failed ({e})")
+            proc = None
+        if proc is not None:
+            ok = (is_success(proc) if is_success is not None
+                  else proc.returncode == 0)
+            if ok:
+                print(f"[yt-dlp] {label}: success "
+                      f"client={attempt['label']} "
+                      f"(attempt {i}/{len(attempts)})")
+                return proc
+            output = (proc.stdout or "") + (proc.stderr or "")
+            for line in output.splitlines()[-2:]:
+                print("[yt-dlp]", line[:200])
+            if _is_definitive_failure(output):
+                print(f"[yt-dlp] {label}: unavailable on "
+                      f"client={attempt['label']}; not trying "
+                      "other clients")
+                if on_failure:
+                    on_failure()
+                return None
+            reason = ("bot-check" if _is_bot_check(output)
+                      else f"exit {proc.returncode}")
+            print(f"[yt-dlp] {label}: client={attempt['label']} "
+                  f"failed ({reason})")
+        if on_failure:
+            on_failure()
+        if i < len(attempts) and backoff:
+            time.sleep(backoff)
+    print(f"[yt-dlp] {label}: all {len(attempts)} attempt(s) failed "
+          f"(clients: {', '.join(a['label'] for a in attempts)})")
+    return None
 
 
 # Up to 1080p, strongly preferring >=720p sources (720p cap + full-frame
@@ -817,12 +1020,14 @@ CLIP_FORMAT = ("bv*[height<=1080][height>=720][ext=mp4]/"
 
 def _search_candidates(query, per_query=8):
     """yt-dlp flat search -> candidate dicts (id/title/uploader/url/...)."""
-    cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-           "--no-playlist", "--flat-playlist", "-J",
-           f"ytsearch{per_query}:{query}"]
+    proc = _run_ytdlp(["--no-playlist", "--flat-playlist", "-J",
+                       f"ytsearch{per_query}:{query}"],
+                      timeout=180, label=f"clips search {query!r}",
+                      is_success=_search_ok)
+    if proc is None:
+        print(f"[clips] search failed on every client: {query}")
+        return []
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=180)
         data = json.loads(proc.stdout or "{}")
     except Exception as e:
         print(f"[clips] search failed ({e}): {query}")
@@ -851,24 +1056,24 @@ def _download_one(cand, outdir, prefix, timeout=420, with_audio=False):
     before = set(outdir.glob("*.mp4"))
     fmt = ("bv*[height<=1080][height>=720]+ba/bv*[height<=1080]+ba/"
            "b[height<=1080]" if with_audio else CLIP_FORMAT)
-    cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-           "--no-playlist", "-f", fmt,
-           "--merge-output-format", "mp4",
-           "--max-filesize", "200M",
-           "--match-filter", "duration < 1200",
-           "-o", str(outdir / f"{prefix}_%(id)s.%(ext)s"),
-           cand["url"]]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=timeout)
-    except Exception as e:
-        print(f"[clips] download failed ({e}): {cand['title']!r}")
-        return None
-    for line in (proc.stdout + proc.stderr).splitlines()[-3:]:
-        print("[yt-dlp]", line[:200])
-    got = sorted((q for q in outdir.glob("*.mp4")
-                  if q not in before and q.stat().st_size > 10000),
-                 key=lambda q: q.stat().st_mtime)
+
+    def got_clips():
+        # Prefix-filtered: bollywood downloads run 3-way parallel into
+        # one outdir, so another job's file must not count as ours.
+        return sorted((q for q in outdir.glob(f"{prefix}_*.mp4")
+                       if q not in before and q.stat().st_size > 10000),
+                      key=lambda q: q.stat().st_mtime)
+
+    _run_ytdlp(["--no-playlist", "-f", fmt,
+                "--merge-output-format", "mp4",
+                "--max-filesize", "200M",
+                "--match-filter", "duration < 1200",
+                "-o", str(outdir / f"{prefix}_%(id)s.%(ext)s"),
+                cand["url"]],
+               timeout=timeout, label=f"clip {cand['title']!r}",
+               is_success=lambda proc: bool(got_clips()),
+               on_failure=lambda: _clean_partials(outdir, prefix))
+    got = got_clips()
     return got[0] if got else None
 
 
@@ -900,8 +1105,10 @@ def download_clips(queries, outdir, max_clips=3, per_query=8):
                 got.append(path)
     if not got:
         raise RuntimeError(
-            "No clips downloaded (YouTube bot-check?). Set YOUTUBE_COOKIES_FILE "
-            "to a fresh Netscape cookies.txt, or supply --source-clips.")
+            "No clips downloaded: every yt-dlp client in the cookie-free "
+            "ladder (mweb+POT, android_vr, web_embedded, tv) failed -- "
+            "check the POT server on 127.0.0.1:4416, or supply "
+            "--source-clips.")
     return got[:max_clips]
 
 
@@ -970,9 +1177,9 @@ def download_character_clips(chars, outdir, per_char=1, per_query=8):
             print(f"[clips] dropping rank for {char} (no honest clip)")
     if not blocks:
         raise RuntimeError(
-            "No character clips downloaded (YouTube bot-check?). Set "
-            "YOUTUBE_COOKIES_FILE to a fresh Netscape cookies.txt, or "
-            "supply --source-clips.")
+            "No character clips downloaded: every yt-dlp client in the "
+            "cookie-free ladder failed -- check the POT server on "
+            "127.0.0.1:4416, or supply --source-clips.")
     return blocks
 
 
@@ -1024,8 +1231,8 @@ def download_bollywood_clips(topic, outdir, max_montage=3, per_query=8):
     if not any(name.startswith("montage") for name, _ in jobs):
         raise RuntimeError(
             f"No validated clips for {entry.get('film')!r} "
-            "(YouTube bot-check or title mismatch?). Set "
-            "YOUTUBE_COOKIES_FILE to a fresh Netscape cookies.txt, or "
+            "(YouTube bot-check on every ladder client, or title "
+            "mismatch?). Check the POT server on 127.0.0.1:4416, or "
             "supply --source-clips.")
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
@@ -1045,8 +1252,9 @@ def download_bollywood_clips(topic, outdir, max_montage=3, per_query=8):
         clips = [dialogue]
     if not clips:
         raise RuntimeError(
-            f"Clip downloads failed for {entry.get('film')!r} "
-            "(YouTube bot-check?). Fresh YOUTUBE_COOKIES may be needed.")
+            f"Clip downloads failed for {entry.get('film')!r}: every "
+            "yt-dlp client in the cookie-free ladder failed (check "
+            "the POT server on 127.0.0.1:4416).")
     return dialogue, clips
 
 
