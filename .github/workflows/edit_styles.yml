@@ -1,0 +1,80 @@
+name: edit-styles
+# Three edit styles: marvel_beatsync / anime_ranking / positive_villain.
+# Renders -> private YouTube draft -> Telegram approval (existing flow).
+# Publish tap -> YouTube public + Instagram Reel (+ Facebook if configured).
+on:
+  schedule: [{cron: "30 6 * * *"}]   # 12:00 IST daily, random style rotation
+  workflow_dispatch:
+    inputs:
+      style:
+        description: "Edit style"
+        type: choice
+        default: random
+        options: [random, marvel_beatsync, anime_ranking, positive_villain]
+      topic:
+        description: "Topic / character override (optional)"
+        required: false
+        default: ""
+permissions: {contents: write}
+concurrency:
+  group: generate-video
+  cancel-in-progress: false
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: denoland/setup-deno@v2
+        with: {deno-version: v2.x}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - name: Write YouTube cookies if provided
+        env:
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
+        run: |
+          if [ -n "$YOUTUBE_COOKIES" ]; then
+            printf '%s\n' "$YOUTUBE_COOKIES" > /tmp/cookies.txt
+            chmod 600 /tmp/cookies.txt
+            echo "cookies file written (contents not shown)"
+          else
+            echo "no YOUTUBE_COOKIES secret; yt-dlp will try without cookies"
+          fi
+      - name: Render edit-style video
+        env:
+          EDIT_STYLE: ${{ github.event_name == 'workflow_dispatch' && inputs.style || 'random' }}
+          EDIT_TOPIC: ${{ github.event_name == 'workflow_dispatch' && inputs.topic || '' }}
+          YOUTUBE_COOKIES_FILE: /tmp/cookies.txt
+          # EDIT_MUSIC_FILE: path/to/licensed-track.mp3  # optional, see README
+        run: python pipeline/make_edit.py --style "$EDIT_STYLE" --topic "$EDIT_TOPIC" --out out.mp4 --script script.json
+      - name: Upload video artifact (recovery copy)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edit-styles-video
+          path: |
+            out.mp4
+            script.json
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Upload private draft + ask on Telegram
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: python pipeline/draft_and_notify.py script.json out.mp4
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add state
+          git commit -m "state" || exit 0
+          git pull --rebase || true
+          git push || (git pull --rebase && git push)
