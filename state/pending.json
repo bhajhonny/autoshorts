@@ -29,5 +29,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797629091
+ },
+ "p6b094cccaca7020d": {
+  "title": "Your Month = Your One Piece Character",
+  "desc": "Your Month = Your One Piece Character One Piece edit. Clips: official anime trailers/scenes, short segments. #onepiece #anime #edit #shorts\nMusic: X-COOL! (Instrumental - Ultra Slowed) - tienanh109, HDN (trending Shorts sound)\n\n#shorts #story #animation",
+  "tags": [
+   "one piece",
+   "anime",
+   "ranking",
+   "edit",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-p6b094cccaca7020d/out.mp4",
+  "tag": "pending-p6b094cccaca7020d",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797630356
  }
 }
