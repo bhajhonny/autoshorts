@@ -13,6 +13,13 @@ Styles (based on references Bharat supplied):
                      emotional text, short emoji caption. Pool in
                      pipeline/bollywood_pool.json, logic in
                      pipeline/bollywood_romance.py.
+  hindi_meme_cartoon - @wag_guy-format flat 2D Hindi meme skit: top
+                     banner hook, recurring cartoon cast, original
+                     dialogue beats (edge-tts character voices), meme
+                     SFX punchline, 12-20s. Scenarios in
+                     pipeline/meme_scenarios.json, renderer in
+                     pipeline/meme_cartoon.py. Meme-sound equivalents
+                     via music pool or synthesised SFX (zero-claim).
 
 Flow: this module only *renders* out.mp4 + script.json. Publishing stays
 with the existing pipeline: draft_and_notify.py uploads PRIVATE to YouTube
@@ -50,11 +57,12 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bollywood_romance as BR
+import meme_cartoon as MC
 import enums as E
 
 W, H = 1080, 1920
 STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain",
-          "bollywood_romance")
+          "bollywood_romance", "hindi_meme_cartoon")
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -245,6 +253,12 @@ def pick_topic(style, topic_override="", rng=None):
             print("[bollywood] pool empty; falling back to marvel_beatsync")
             return pick_topic("marvel_beatsync", "", rng)
         return BR.topic_for(entry, rng)
+    if style == "hindi_meme_cartoon":
+        scenario = MC.pick_scenario(topic_override, rng)
+        if scenario is None:  # pool broken: never crash, use another style
+            print("[meme] scenario pool empty; falling back to marvel")
+            return pick_topic("marvel_beatsync", "", rng)
+        return MC.topic_for(scenario)
     # Unreachable after norm_edit_style, but never crash on an invented style.
     return pick_topic(rng.choice(STYLES), topic_override, rng)
 
@@ -1428,6 +1442,55 @@ def villain_duration(narration_seconds=None, narration_text="",
 
 
 
+def _build_meme_cartoon(topic, out_path, script_path, workdir,
+                        music_path=None, rng=None):
+    """wag_guy-format render: own 2D renderer, no clip downloads.
+
+    Background meme sound: EDIT_MUSIC=trending tries the validated
+    music-pool download (Content ID / mute risk, Bharat's Publish tap is
+    the gate); any failure or EDIT_MUSIC=synth uses the synthesised
+    funny loop + meme SFX inside meme_cartoon (zero-claim).
+    """
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    mode = E.norm_edit_music(os.environ.get("EDIT_MUSIC", "trending"))
+    local_file = music_path or os.environ.get("EDIT_MUSIC_FILE", "").strip()
+    music, track = None, None
+    if mode != "off":
+        try:
+            if local_file and Path(local_file).exists():
+                music = Path(local_file)
+                track = {"title": Path(local_file).stem, "artist": ""}
+            elif mode == "trending":
+                track = pick_track(
+                    "hindi_meme_cartoon",
+                    os.environ.get("EDIT_MUSIC_TRACK", ""), rng)
+                if track:
+                    print(f"[music] track: {track_credit(track)}")
+                    music = download_music(track, workdir / "music")
+            if not music:
+                print("[music] meme sound unavailable; synth SFX fallback")
+                track = None
+        except Exception as e:  # music must never kill the render
+            print(f"[music] failed ({e}); synth SFX fallback")
+            music, track = None, None
+    MC.render(topic["scenario"], out_path, workdir / "meme",
+              music_path=music)
+    description = topic["description"]
+    if track and music:
+        description += "\n" + track_credit(track)
+    script = {"title": topic["title"], "description": description,
+              "caption": topic.get("caption", ""), "tags": topic["tags"],
+              "style": "hindi_meme_cartoon", "ranks": [],
+              "music": (track_credit(track) if track and music else mode)}
+    Path(script_path).write_text(
+        json.dumps(script, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"[done] hindi_meme_cartoon: {out_path} "
+          f"({Path(out_path).stat().st_size} bytes) "
+          f"title={topic['title']!r}")
+    return script
+
+
 def build(style, topic_override="", out_path="out.mp4", script_path="script.json",
           workdir="edit_work", source_clips=None, synthetic=False,
           music_path=None, duration=None, seed=None):
@@ -1436,6 +1499,9 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
     style = resolve_style(style, rng)
     topic = pick_topic(style, topic_override, rng)
     workdir = Path(workdir)
+    if style == "hindi_meme_cartoon":
+        return _build_meme_cartoon(topic, out_path, script_path, workdir,
+                                   music_path, rng)
     rank_blocks = None
     dialogue_clip = None
     if style == "bollywood_romance" and not source_clips and not synthetic:

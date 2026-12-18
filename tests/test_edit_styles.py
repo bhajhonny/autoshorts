@@ -13,7 +13,8 @@ class TestTopics(unittest.TestCase):
             t = es.pick_topic(style, rng=random.Random(7))
             self.assertEqual(t["style"], style)
             self.assertTrue(t["title"] and len(t["title"]) <= 100)
-            self.assertTrue(t["queries"])
+            if style != "hindi_meme_cartoon":  # drawn locally, no clips
+                self.assertTrue(t["queries"])
             self.assertTrue(t["description"] and t["tags"])
 
     def test_topic_override(self):

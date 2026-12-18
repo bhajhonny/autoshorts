@@ -305,7 +305,7 @@ _STYLE_ALIASES = {"3_d": "3d", "three_d": "3d", "roblox": "3d",
                   "2_d": "2d", "two_d": "2d", "flat": "2d", "cartoon": "2d",
                   "golu": "2d"}
 EDIT_STYLE = ("marvel_beatsync", "anime_ranking", "positive_villain",
-              "bollywood_romance", "random")
+              "bollywood_romance", "hindi_meme_cartoon", "random")
 _EDIT_STYLE_ALIASES = {
     "marvel": "marvel_beatsync", "beatsync": "marvel_beatsync",
     "anime": "anime_ranking", "ranking": "anime_ranking",
@@ -313,6 +313,9 @@ _EDIT_STYLE_ALIASES = {
     "positive": "positive_villain", "bollywood": "bollywood_romance",
     "romance": "bollywood_romance", "romantic": "bollywood_romance",
     "whynotdeep": "bollywood_romance", "deep": "bollywood_romance",
+    "meme": "hindi_meme_cartoon", "meme_cartoon": "hindi_meme_cartoon",
+    "hindi_meme": "hindi_meme_cartoon", "wag_guy": "hindi_meme_cartoon",
+    "wagguy": "hindi_meme_cartoon", "cartoon_meme": "hindi_meme_cartoon",
     "any": "random", "": "random",
 }
 EDIT_MUSIC = ("trending", "synth", "off")
