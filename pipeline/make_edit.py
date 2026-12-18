@@ -20,8 +20,9 @@ from edit_styles import STYLES, build
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--style", default=os.environ.get("EDIT_STYLE", "random"),
-                    choices=[*STYLES, "random"])
+    # No argparse choices: an invented EDIT_STYLE must fall back (via
+    # edit_styles.resolve_style), not crash the run.
+    ap.add_argument("--style", default=os.environ.get("EDIT_STYLE", "random"))
     ap.add_argument("--topic", default=os.environ.get("EDIT_TOPIC", ""))
     ap.add_argument("--out", default="out.mp4")
     ap.add_argument("--script", default="script.json")

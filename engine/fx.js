@@ -1,5 +1,6 @@
 // Visual "tell" effects that float around a character: rainbow, hearts, stars, notes, bubbles, coins, marbles, sparkles, leaves, snow
 import {THREE,mat,mesh,sph,clamp,ease,backOut,lerp,mulberry} from './lib.js';
+import {normTellKind,normWho} from './enums.js';
 const heart=()=>{const s=new THREE.Shape();s.moveTo(0,-0.5);s.bezierCurveTo(-0.9,0.1,-0.5,0.9,0,0.45);s.bezierCurveTo(0.5,0.9,0.9,0.1,0,-0.5);return s};
 const star=()=>{const s=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?0.22:0.55,a=i/10*Math.PI*2+Math.PI/2;if(i)s.lineTo(Math.cos(a)*r,Math.sin(a)*r);else s.moveTo(Math.cos(a)*r,Math.sin(a)*r)}s.closePath();return s};
 const ext=sh=>new THREE.ExtrudeGeometry(sh,{depth:0.2,bevelEnabled:true,bevelSize:0.05,bevelThickness:0.05,bevelSegments:2}).center();
@@ -29,7 +30,8 @@ export function makeFx(scene){
     all.forEach(o=>o.visible=false);
     for(const f of (sp.fx||[])){
       const age=tb-(f.at||0);if(age<0)continue;
-      const who=f.on==='scene'?'kai':f.on;const st=A[who];if(!st)continue;
+      f=Object.assign({},f,{kind:normTellKind(f.kind)});if(!f.kind)continue;
+      const who=f.on==='scene'?'kai':(A[f.on]?f.on:{A:'kai',B:'mom'}[normWho(f.on)]||'kai');const st=A[who];if(!st)continue;
       const wp=actorWorld(set,st);const hb=wp.y+4.9;const fadein=clamp(age*2.5);
       if(f.kind==='rainbow'){
         rb.visible=true;rb.position.set(wp.x,hb-0.6,wp.z);rb.rotation.y=Math.atan2(camera.position.x-wp.x,camera.position.z-wp.z);

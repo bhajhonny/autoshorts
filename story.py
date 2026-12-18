@@ -1,3 +1,6 @@
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "pipeline"))
+import enums as E  # LLM enum sanitiser: invented values fall back, never crash
 import numpy as np, json, soundfile as sf
 from kokoro_onnx import Kokoro
 
@@ -77,7 +80,12 @@ B = [
 import os
 if os.path.exists("script.json"):
     SCRIPT = json.load(open("script.json"))
-    B = [(b["text"], b.get("voice", "n"), b.get("amb", "none"), b.get("music", "sunny"), b.get("pad", 0), [tuple(x) for x in b.get("sfx", [])]) for b in SCRIPT["beats"]]
+    def _pad(b):
+        try: return max(0.0, min(2.0, float(b.get("pad", 0) or 0)))
+        except (TypeError, ValueError): return 0.0
+    B = [(b["text"], E.norm_voice(b.get("voice")), E.norm_amb(b.get("amb")),
+          E.norm_music(b.get("music")), _pad(b),
+          [tuple(x) for x in E.norm_sfx_list(b.get("sfx"))]) for b in SCRIPT["beats"]]
 else:
     SCRIPT = None
 QUOTE_FIX = {  # words spoken by the character voice only (dialogue beats): part of the text after the comma
@@ -94,7 +102,7 @@ for i, (text, v, amb, mus, pad, sfx) in enumerate(B):
         pass
     if i == 19: pass
     # character beats: the narrator says "she said" outside the quote; keep one voice per beat for simplicity
-    vn, sp = VOICES[v]
+    vn, sp = VOICES.get(E.norm_voice(v), VOICES["n"])
     s, sr = k.create(spoken, voice=vn, speed=sp, lang="en-us")
     s = np.asarray(s, dtype=np.float64)
     idx = np.where(np.abs(s) > 0.015)[0]
@@ -137,6 +145,7 @@ def tone(f, dur, decay=4.0, harm=((1, 1.0),), att=0.004, g=0.3):
 
 # ------------------------------------------------------------------ sfx
 def sfx(kind):
+    kind = E.norm_sfx(kind)
     if kind == "drop":
         n = int(0.25 * SR); t_ = np.arange(n) / SR
         return np.sin(2 * np.pi * np.cumsum(1500 - 900 * np.minimum(t_ / 0.08, 1)) / SR) * np.exp(-t_ * 26) * 0.5
@@ -200,7 +209,7 @@ for b in tl:
 amb_level = {"none": 0.0, "rain_l": 0.10, "rain_h": 0.22, "storm": 0.30}
 curve = np.zeros(N)
 for b in tl:
-    curve[int(b["t0"] * SR): int(b["t1"] * SR)] = amb_level[b["amb"]]
+    curve[int(b["t0"] * SR): int(b["t1"] * SR)] = amb_level.get(E.norm_amb(b.get("amb")), 0.0)
 curve[int(tl[-1]["t1"] * SR):] = 0.0
 k_ = int(0.5 * SR); curve = np.convolve(curve, np.ones(k_) / k_, mode="same")
 rainn = bp(noise(N), 1200, 9000) * 0.6 + bp(noise(N), 200, 1000) * 0.3
@@ -246,6 +255,7 @@ def ext_track(mood, a, L):
     return y
 
 def render(mood, a, b):
+    mood = E.norm_music(mood)
     L = b - a; buf = np.zeros(int(L * SR) + SR)
     _e = ext_track(mood, a, L)
     if _e is not None: return _e
@@ -298,6 +308,7 @@ def render(mood, a, b):
     fi = int(min(0.35, L / 3) * SR); buf[:fi] *= np.linspace(0, 1, fi); buf[-fi:] *= np.linspace(1, 0, fi)
     return buf
 for mood, a, b in seg_range(None):
+    mood = E.norm_music(mood)
     if mood == "none": continue
     place(music, render(mood, a, b), a, 1.0)
 

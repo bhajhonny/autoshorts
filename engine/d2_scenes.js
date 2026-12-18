@@ -1,5 +1,6 @@
 // Detailed flat 2D backgrounds (1080x1920), cached per set+mood
 import {OUT} from './d2_chars.js';
+import {normSet,normMood} from './enums.js';
 const W=1080,H=1920,GY=1260,TAU=Math.PI*2;
 let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
 function rr(c,x,y,w,h,r,f,s=5){c.beginPath();c.roundRect(x,y,w,h,r);if(f){c.fillStyle=f;c.fill()}if(s){c.lineWidth=s;c.strokeStyle=OUT;c.stroke()}}
@@ -90,7 +91,7 @@ const SCENES={
   for(const x of[100,450,800])rr(c,x,540,12,420,2,'#6a4a2a',4);ground(c,'#d8b88a','#c8a474',1330)},
 };
 const TINT={day:null,dusk:['rgba(255,140,60,.28)','rgba(120,60,140,.22)'],night:['rgba(10,14,60,.55)','rgba(10,14,60,.55)'],rainnight:['rgba(10,20,50,.6)','rgba(10,20,50,.6)'],storm:['rgba(30,36,60,.5)','rgba(30,36,60,.5)'],stormdusk:['rgba(60,30,70,.45)','rgba(60,30,70,.45)'],class:null};
-export function buildScene(set,mood,opts={}){seed=7;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');(SCENES[set]||SCENES.park)(c,opts);
+export function buildScene(set,mood,opts={}){set=normSet(set,'2d');mood=normMood(mood,'day');seed=7;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');(SCENES[set]||SCENES.park)(c,opts);
   const t=TINT[mood];if(t){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,t[0]);g.addColorStop(1,t[1]);c.fillStyle=g;c.fillRect(0,0,W,H);
     if(set!=='rooftop'&&(mood==='night'||mood==='rainnight')){c.fillStyle='rgba(255,255,255,.0)'}}
   // soft vignette

@@ -6,11 +6,12 @@ import {makeFx} from './fx.js';
 import {makeProps} from './props.js';
 import {SPEC as SPEC0} from './beats.js';
 import {buildSpec} from './gen.js';
+import {normMood,normSet,normExpr,sanitizeCharacters} from './enums.js';
 
 const Q=new URLSearchParams(location.search);const DPR=parseFloat(Q.get('dpr')||'1');
 const W=720,H=1280,FPS=30;
 const ST=await (await fetch('/story.json')).json();const BEATS=ST.beats;const SPEC=ST.script?buildSpec(ST.script):SPEC0;
-const CH=(ST.script&&ST.script.characters)||{};const hx=v=>typeof v==='string'?parseInt(v.replace('#',''),16):v;const AV=(o,d)=>makeAvatar(Object.assign({},d,Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[k,['hc','torso','tie','legs','skin','trim','robe'].includes(k)&&v!=null?hx(v):v]))));
+const CH=sanitizeCharacters((ST.script&&ST.script.characters)||{},'3d');const hx=v=>typeof v==='string'?parseInt(v.replace('#',''),16):v;const AV=(o,d)=>makeAvatar(Object.assign({},d,Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[k,['hc','torso','tie','legs','skin','trim','robe'].includes(k)&&v!=null?hx(v):v]))));
 if(SPEC.length!==BEATS.length)console.log('SPEC LENGTH MISMATCH',SPEC.length,BEATS.length);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -90,7 +91,7 @@ const SETMOOD={square:'day',class:'class',bed:'night',street:'rainnight',tower:'
 window.renderAt=function(t){
   let bi=BEATS.findIndex(b=>t>=b.t0&&t<b.t1);if(bi<0)bi=t<BEATS[0].t0?0:BEATS.length-1;
   const b=BEATS[bi],sp=SPEC[bi],u=clamp((t-b.t0)/(b.t1-b.t0)),tb=t-b.t0;
-  const set=S[sp.set];for(const k in S)S[k].g.visible=(k===sp.set);
+  sp.set=S[sp.set]?sp.set:normSet(sp.set);const set=S[sp.set]||S.square;for(const k in S)S[k].g.visible=(k===sp.set);
   const env=ST.env[Math.min(ST.env.length-1,Math.round(t*FPS))]||0;
   // ---- actors (resolve local states)
   const A={};
@@ -114,7 +115,7 @@ window.renderAt=function(t){
     e.root.visible=vis;if(!vis)return;
     let um=null;if(sp.cu&&(e.umb!==false)){const [f,to,at]=sp.cu;um=lerp(f,to,ease((tb-(at||0)-i*0.04)/0.22))}
     const sit=e.seated;
-    const st={pose:sit?'sit':(um!==null&&um>0.5?'hold':'idle'),e:sit?(sp.stuE||'neutral'):(sp.xe||'neutral'),ry:e.ry+(sp.xry||0),y:sit?0.08:0,um,hy:sit?(sp.stuHy||0):0,hx:0,seed:i+3};
+    const st={pose:sit?'sit':(um!==null&&um>0.5?'hold':'idle'),e:normExpr(sit?sp.stuE:sp.xe,'neutral'),ry:e.ry+(sp.xry||0),y:sit?0.08:0,um,hy:sit?(sp.stuHy||0):0,hx:0,seed:i+3};
     if(sp.xlook&&!sit){const wx=e.home[0],wz=e.home[1];st.hy=0}
     applyAvatar(e,st,t,env,u,tb+i*0.37);
     e.root.position.set(e.home[0],e.seated?0.08:0,e.home[1]);
@@ -157,7 +158,7 @@ window.renderAt=function(t){
   camera.fov=(cs.fov||48)*(cs.fov2?1:1);if(cs.fov2)camera.fov=lerp(cs.fov,cs.fov2,ease(cu));camera.updateProjectionMatrix();
   fxUpdate(tb,sp,A,set,camera,actorWorld);propsUpdate(tb,sp,A,set,camera,actorWorld);
   // ---- mood
-  const md=MOOD[sp.mood||SETMOOD[sp.set]];
+  const md=MOOD[normMood(sp.mood)||SETMOOD[sp.set]||'day']||MOOD.day;
   const fl=(sp.flash||[]).reduce((m,o)=>Math.max(m,tb>=o?Math.exp(-(tb-o)/0.1):0),0);
   skyMat.uniforms.top.value.set(md.top);skyMat.uniforms.bot.value.set(md.bot);scene.fog.color.set(md.fog[0]);scene.fog.near=md.fog[1];scene.fog.far=md.fog[2];
   dir.color.set(md.dir[0]);dir.intensity=md.dir[1]+fl*2.5;
