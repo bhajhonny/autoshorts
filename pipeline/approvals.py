@@ -1,4 +1,4 @@
-"""Run every ~10 min: reads your Telegram taps. Publish -> YouTube public + Instagram Reel. Reject -> deletes everything."""
+"""Run every ~10 min: reads your Telegram taps. Publish -> YouTube public + Instagram Reel (+ Facebook Page video if FB_PAGE_ID/FB_PAGE_ACCESS_TOKEN set). Reject -> deletes everything."""
 import sys, os, time, subprocess, requests
 sys.path.insert(0, os.path.dirname(__file__))
 from common import yt, tg, load, save, require_env
@@ -41,6 +41,28 @@ def instagram(item):
                       timeout=60).json()
     return "Instagram posted" if "id" in p else f"Instagram failed: {p}"
 
+def facebook(item):
+    """Optional Facebook Page upload, gated on FB_PAGE_ID + FB_PAGE_ACCESS_TOKEN.
+
+    Skips gracefully (clear Telegram message) when unset -- Bharat has not
+    provided these yet. Uses the hosted release-asset URL, same as Instagram.
+    """
+    page = os.environ.get("FB_PAGE_ID", "").strip()
+    tok = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
+    if not page or not tok or tok == "...":
+        return "Facebook skipped (FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN not set)"
+    try:
+        r = requests.post(
+            f"https://graph.facebook.com/v21.0/{page}/videos",
+            data={"file_url": item.get("url", ""),
+                  "title": item.get("title", ""),
+                  "description": item.get("desc", ""),
+                  "access_token": tok}, timeout=300).json()
+    except Exception as e:
+        return f"Facebook failed: {str(e)[:120]}"
+    return "Facebook posted" if "id" in r else f"Facebook failed: {r}"
+
+
 for u in ups:
     try:
         off = u["update_id"] + 1
@@ -65,6 +87,7 @@ for u in ups:
                 res = (f"YouTube could not go public via API ({str(e)[:80]}). "
                        f"Open https://studio.youtube.com/video/{vid}/edit and set Visibility to Public.")
             res += "\n" + instagram(item)
+            res += "\n" + facebook(item)
         else:
             try:
                 y.videos().delete(id=vid).execute()

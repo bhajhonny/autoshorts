@@ -17,3 +17,34 @@ private upload to YouTube -> Telegram asks you -> tap Publish -> YouTube public 
 6. Actions tab -> run "generate-video" once manually to test. Then it runs 2x/day by itself.
 
 Tips: review the first 2 weeks closely; YouTube demonetizes repetitive mass-produced channels, so keep varying stories.
+
+## Edit styles (marvel_beatsync / anime_ranking / positive_villain)
+
+`pipeline/make_edit.py` renders three short-form edit styles into the same
+approval flow (private YouTube draft -> Telegram -> Publish tap -> YouTube
+public + Instagram Reel, plus Facebook Page video if configured):
+
+- `marvel_beatsync` — letterboxed MCU clips, ~0.75s beat-synced cuts, one
+  huge animated word, watermark (~22s).
+- `anime_ranking` — full-frame saturated anime clips, hook/ranking overlay,
+  hard cuts (~40s).
+- `positive_villain` — letterboxed villain clips, ironic positive AI
+  narration (edge-tts) with captions (~48s).
+
+Run manually: Actions -> **edit-styles** -> Run workflow -> pick style/topic.
+It also runs daily 12:00 IST with a random style. Local test:
+`python pipeline/make_edit.py --style marvel_beatsync --synthetic`.
+
+Music: no copyrighted songs are bundled; an original beat is synthesised by
+default. To use a licensed/trending track, set `EDIT_MUSIC_FILE` to the audio
+file path (commit the file or download it in a workflow step first).
+
+Facebook (optional): add secrets `FB_PAGE_ID` and `FB_PAGE_ACCESS_TOKEN`
+(Page access token with video publishing permission). Without them, Facebook
+is skipped with a clear Telegram message.
+
+Copyright note: film/anime clips and commercial music can trigger Content ID
+claims, blocks, or demonetisation on YouTube/Facebook/Instagram. This pipeline
+uses short segments of public/official clips with attribution in the
+description and nothing goes public without your Telegram approval — but the
+platform risk remains yours to judge per video.
