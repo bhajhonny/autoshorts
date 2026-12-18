@@ -13,7 +13,7 @@ release-asset copy. Nothing goes public before the Publish tap.
 """
 import sys, os, time, subprocess, requests
 sys.path.insert(0, os.path.dirname(__file__))
-from common import yt, tg, load, save, require_env
+from common import yt, tg, load, save, require_env, with_repo_caption
 from draft_and_notify import upload_youtube_private, classify_upload_error
 
 
@@ -222,7 +222,8 @@ def main():
             "and that no other workflow/repo is polling the same bot.")
 
     def notify(text):
-        tg("sendMessage", chat_id=chat_id, text=text[:4000])
+        tg("sendMessage", chat_id=chat_id,
+           text=with_repo_caption(text, 4096))
 
     for u in ups:
         try:

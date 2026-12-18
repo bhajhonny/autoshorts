@@ -1,7 +1,7 @@
 """Uploads the finished video to YouTube as PRIVATE, hosts a copy for Instagram, and asks you on Telegram. Nothing is public yet."""
 import sys, os, json, subprocess, uuid, requests
 sys.path.insert(0, os.path.dirname(__file__))
-from common import yt, tg, load, save
+from common import yt, tg, load, save, with_repo_caption
 from googleapiclient.http import MediaFileUpload
 
 script, video = sys.argv[1], sys.argv[2]
@@ -21,7 +21,7 @@ url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{
 small = "/tmp/tg.mp4"
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-vf", "scale=540:-2", "-c:v", "libx264", "-b:v", "900k", "-c:a", "aac", "-b:a", "96k", small], check=True)
 chat = os.environ["TG_CHAT_ID"]
-requests.post(f"https://api.telegram.org/bot{os.environ['TG_TOKEN']}/sendVideo", data={"chat_id": chat, "caption": f"{title}\n\n{desc[:300]}\n\nPrivate on YouTube: https://studio.youtube.com/video/{vid}/edit",
+requests.post(f"https://api.telegram.org/bot{os.environ['TG_TOKEN']}/sendVideo", data={"chat_id": chat, "caption": with_repo_caption(f"{title}\n\n{desc[:300]}\n\nPrivate on YouTube: https://studio.youtube.com/video/{vid}/edit", 1024),
     "reply_markup": json.dumps({"inline_keyboard": [[{"text": "✅ Publish", "callback_data": "ok:" + vid}, {"text": "❌ Reject", "callback_data": "no:" + vid}]]})},
     files={"video": open(small, "rb")}, timeout=300).raise_for_status()
 p = load("state/pending.json", {}); p[vid] = {"title": title, "desc": desc, "url": url, "tag": tag}; save("state/pending.json", p)

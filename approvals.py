@@ -1,7 +1,7 @@
 """Run every ~10 min: reads your Telegram taps. Publish -> YouTube public + Instagram Reel. Reject -> deletes everything."""
 import sys, os, time, subprocess, requests
 sys.path.insert(0, os.path.dirname(__file__))
-from common import yt, tg, load, save
+from common import yt, tg, load, save, with_repo_caption
 
 pend = load("state/pending.json", {}); off = load("state/offset.json", {"o": 0})["o"]
 ups = tg("getUpdates", offset=off, timeout=0).get("result", [])
@@ -41,5 +41,5 @@ for u in ups:
         except Exception: pass
         res = "Rejected and deleted."
     release_del(item["tag"])
-    tg("sendMessage", chat_id=os.environ["TG_CHAT_ID"], text=f"{item['title']}\n{res}")
+    tg("sendMessage", chat_id=os.environ["TG_CHAT_ID"], text=with_repo_caption(f"{item['title']}\n{res}", 4096))
 save("state/pending.json", pend); save("state/offset.json", {"o": off})

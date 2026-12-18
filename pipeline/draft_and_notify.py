@@ -17,7 +17,7 @@ pending-retry, and retries YouTube on later runs until it succeeds
 """
 import sys, os, json, time, hashlib, subprocess, requests
 sys.path.insert(0, os.path.dirname(__file__))
-from common import yt, tg, load, save, require_env
+from common import yt, tg, load, save, require_env, with_repo_caption
 
 
 def classify_upload_error(e):
@@ -78,7 +78,7 @@ def build_caption(title, desc, vid, upload_error):
                     "still exceeded, Instagram only + Telegram, "
                     "YouTube saved and retried automatically)"))
     lines.append("❌ Reject → delete draft")
-    return "\n".join(lines)[:1000]
+    return with_repo_caption("\n".join(lines), 1024)
 
 
 def host_release_asset(key, video, repo, run=subprocess.run):
@@ -156,7 +156,8 @@ def main(argv=None):
 
     # 4) Always Telegram with Publish/Reject.
     small = telegram_copy(video)
-    caption = build_caption(title, desc, vid, upload_error)
+    caption = with_repo_caption(
+        build_caption(title, desc, vid, upload_error), 1024)
     with open(small, "rb") as fh:
         requests.post(
             f"https://api.telegram.org/bot{tg_token}/sendVideo",
