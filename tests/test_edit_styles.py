@@ -131,3 +131,88 @@ class TestBeatGrid(unittest.TestCase):
     def test_reveal_fallback(self):
         self.assertEqual(es.letter_reveal_times("LOVE", None, 22),
                          [0.0, 0.5, 1.0, 1.5])
+
+
+class TestMusicMatching(unittest.TestCase):
+    """edit-styles #3: 'Love Me' downloaded Eminem instead of JMSN."""
+
+    def test_override_resolves_pool_artist_any_style(self):
+        for style in es.STYLES:
+            t = es.pick_track(style, "Love Me")
+            self.assertEqual(t["artist"], "JMSN", style)
+        t = es.pick_track("anime_ranking", "Love Me - JMSN")
+        self.assertEqual((t["title"], t["artist"]), ("Love Me", "JMSN"))
+
+    def test_free_text_title_artist_parsed(self):
+        t = es.pick_track("marvel_beatsync", "Some Song - Some Artist")
+        self.assertEqual((t["title"], t["artist"]),
+                         ("Some Song", "Some Artist"))
+
+    def test_queries_include_artist(self):
+        t = es.pick_track("marvel_beatsync", "Love Me")
+        qs = es.music_queries(t)
+        self.assertEqual(qs[0], "Love Me JMSN")
+        self.assertTrue(all("jmsn" in q.lower() for q in qs))
+
+    def test_reject_wrong_artist_same_title(self):
+        track = {"title": "Love Me", "artist": "JMSN"}
+        self.assertFalse(es.track_matches(
+            track, "Eminem - Love Me ft. Obie Trice", "EminemMusic"))
+        self.assertFalse(es.track_matches(track, "Love Me", "SomeChannel"))
+        self.assertTrue(es.track_matches(
+            track, "JMSN - Love Me (Official Audio)", "JMSN"))
+        self.assertTrue(es.track_matches(track, "Love Me", "JMSN - Topic"))
+
+    def test_version_tags_and_multi_artist(self):
+        track = {"title": "PASSO BEM SOLTO (Slowed)", "artist": "ATLXS"}
+        self.assertTrue(es.track_matches(
+            track, "ATLXS - PASSO BEM SOLTO (Slowed)", "ATLXS"))
+        self.assertFalse(es.track_matches(
+            track, "PASSO BEM SOLTO (Slowed)", "RandomPhonk"))
+        track2 = {"title": "Go Down Deh", "artist": "Spice, Shaggy"}
+        self.assertTrue(es.track_matches(
+            track2, "Spice, Shaggy - Go Down Deh", "SpiceOfficial"))
+
+    def test_download_skips_mismatch_candidate(self):
+        import tempfile
+        from unittest import mock
+        track = {"title": "Love Me", "artist": "JMSN",
+                 "search": "JMSN Love Me official audio"}
+        cands = [
+            {"id": "eminem1", "title": "Eminem - Love Me",
+             "uploader": "EminemMusic", "url": "https://youtu.be/eminem1"},
+            {"id": "jmsn1", "title": "JMSN - Love Me (Official Audio)",
+             "uploader": "JMSN", "url": "https://youtu.be/jmsn1"},
+        ]
+        downloaded = []
+
+        def fake_run(cmd, **kw):
+            downloaded.append(cmd[-1])
+
+            class P:
+                stdout = stderr = ""
+            # create the output file yt-dlp would have written
+            out = cmd[cmd.index("-o") + 1].replace("%(id)s", "jmsn1") \
+                .replace("%(ext)s", "m4a")
+            with open(out, "wb") as f:
+                f.write(b"x" * 30000)
+            return P()
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(es, "_music_candidates",
+                                  return_value=cands), \
+                mock.patch.object(es.subprocess, "run", fake_run):
+            got = es.download_music(track, d)
+        self.assertIsNotNone(got)
+        self.assertEqual(downloaded, ["https://youtu.be/jmsn1"])
+
+    def test_download_none_when_all_mismatch(self):
+        import tempfile
+        from unittest import mock
+        track = {"title": "Love Me", "artist": "JMSN", "search": "x"}
+        cands = [{"id": "e1", "title": "Eminem - Love Me",
+                  "uploader": "EminemMusic", "url": "https://youtu.be/e1"}]
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(es, "_music_candidates",
+                                  return_value=cands):
+            self.assertIsNone(es.download_music(track, d))

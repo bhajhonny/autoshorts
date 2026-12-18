@@ -250,20 +250,108 @@ def load_music_pool(path=None):
         return {}
 
 
+def _norm_tokens(text):
+    """Lowercase alphanumeric tokens, punctuation/accents stripped."""
+    import unicodedata
+    text = unicodedata.normalize("NFKD", str(text or ""))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+# Words that describe a version, not the song itself.
+_VERSION_TOKENS = {"slowed", "sped", "up", "instrumental", "official",
+                   "audio", "video", "lyrics", "lyric", "remix", "edit",
+                   "version", "hd", "hq", "visualizer", "topic"}
+
+
+def _core_title_tokens(title):
+    # Drop parenthetical version tags e.g. "(Slowed)", "(Instrumental - ...)"
+    title = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", str(title or ""))
+    return [t for t in _norm_tokens(title) if t not in _VERSION_TOKENS]
+
+
+def _artist_tokens(artist):
+    return [t for t in _norm_tokens(artist) if len(t) >= 2]
+
+
+def track_matches(track, cand_title, cand_uploader=""):
+    """True only if a search candidate really is track title + artist.
+
+    Regression (edit-styles #3): query for pool track "Love Me" / JMSN
+    returned Eminem - Love Me first and it was downloaded unchecked.
+    Require every core title token in the candidate title AND at least
+    one artist token in title/uploader/channel. Artist-less free-text
+    tracks can only be title-checked.
+    """
+    title_tokens = _core_title_tokens(track.get("title", ""))
+    if not title_tokens:
+        return False
+    cand_title_tokens = set(_norm_tokens(cand_title))
+    if not all(t in cand_title_tokens for t in title_tokens):
+        return False
+    artists = _artist_tokens(track.get("artist", ""))
+    if not artists:
+        return True
+    hay = cand_title_tokens | set(_norm_tokens(cand_uploader))
+    return any(a in hay for a in artists)
+
+
+def music_queries(track):
+    """Search queries, artist always included when known."""
+    title = (track.get("title") or "").strip()
+    artist = (track.get("artist") or "").strip()
+    raw = []
+    if title and artist:
+        raw += [f"{title} {artist}", f"{artist} {title} official audio"]
+    search = (track.get("search") or "").strip()
+    if search:
+        # A pool search string that forgot the artist gets it appended.
+        if artist and not any(a in _norm_tokens(search)
+                              for a in _artist_tokens(artist)):
+            search = f"{search} {artist}"
+        raw.append(search)
+    if title and not artist:
+        raw.append(title)
+    queries = []
+    for q in raw:
+        q = " ".join(q.split())
+        if q and q.lower() not in [x.lower() for x in queries]:
+            queries.append(q)
+    return queries
+
+
 def pick_track(style, override="", rng=None, pool=None):
-    """Choose a pool track for style; override matches title/artist text."""
+    """Choose a pool track for style; override matches title/artist text.
+
+    Override is matched against the WHOLE pool (not just this style), so
+    music_track="Love Me" resolves to the pool entry with artist JMSN
+    even for a style whose own list lacks it.
+    """
     pool = load_music_pool() if pool is None else pool
     tracks = pool.get(style) or [t for v in pool.values() for t in v]
     if not tracks:
         return None
-    override = (override or "").strip().lower()
+    override = (override or "").strip()
     if override:
-        for t in tracks:
-            hay = f"{t.get('title','')} {t.get('artist','')}".lower()
-            if override in hay or hay in override:
+        ov = override.lower()
+        all_tracks = [t for v in pool.values() for t in v] or tracks
+        # Exact title (or "Title - Artist") first, then substring.
+        for t in all_tracks:
+            title = (t.get("title") or "").lower()
+            full = f"{title} - {(t.get('artist') or '').lower()}"
+            if ov in (title, full):
                 return t
-        # free-text override: treat as a search query track
-        return {"title": override.title(), "artist": "",
+        for t in all_tracks:
+            hay = f"{t.get('title','')} {t.get('artist','')}".lower()
+            if ov in hay or hay in ov:
+                return t
+        # Free-text override: parse "Title - Artist" so the artist is
+        # still searched for and validated; bare title stays title-only.
+        if " - " in override:
+            title, artist = [x.strip() for x in override.split(" - ", 1)]
+            return {"title": title, "artist": artist,
+                    "search": f"{title} {artist}", "start_offset": None}
+        return {"title": override, "artist": "",
                 "search": override, "start_offset": None}
     return (rng or random.Random()).choice(tracks)
 
@@ -275,39 +363,78 @@ def track_credit(track):
     return f"Music: {track.get('title','')}{who} (trending Shorts sound)"
 
 
-def download_music(track, outdir, per_query=5):
-    """yt-dlp best-audio download with candidate fallback. Path or None."""
+def _music_candidates(query, per_query):
+    """yt-dlp flat search -> [{id,title,uploader,url}], [] on failure."""
+    cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
+           "--no-playlist", "--flat-playlist", "-J",
+           f"ytsearch{per_query}:{query}"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=180)
+        data = json.loads(proc.stdout or "{}")
+    except Exception as e:
+        print(f"[music] search failed ({e})")
+        return []
+    out = []
+    for e in data.get("entries") or []:
+        if not e or not e.get("id"):
+            continue
+        out.append({"id": e["id"], "title": e.get("title") or "",
+                    "uploader": e.get("uploader") or e.get("channel") or "",
+                    "url": e.get("webpage_url") or e.get("url")
+                    or f"https://www.youtube.com/watch?v={e['id']}"})
+    return out
+
+
+def download_music(track, outdir, per_query=8):
+    """Download best-audio for the validated track. Path or None.
+
+    Candidates are metadata-checked (title + artist) BEFORE download;
+    mismatches (e.g. Eminem for JMSN's Love Me) are rejected and the
+    next candidate/query is tried. No validated candidate -> None ->
+    caller falls back to the synth beat.
+    """
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
-    queries = []
-    for q in (track.get("search"),
-              f"{track.get('title','')} {track.get('artist','')} official audio",
-              f"{track.get('title','')} {track.get('artist','')}"):
-        q = (q or "").strip()
-        if q and q not in queries:
-            queries.append(q)
-    for qi, query in enumerate(queries):
-        cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
-               "--no-playlist", "--max-downloads", str(per_query),
-               "-f", "bestaudio[ext=m4a]/bestaudio/best",
-               "--max-filesize", "40M",
-               "--match-filter", "duration < 900",
-               "-o", str(outdir / f"music{qi}_%(id)s.%(ext)s"),
-               f"ytsearch{per_query}:{query}"]
+    seen = set()
+    for qi, query in enumerate(music_queries(track)):
         print("[music] searching:", query)
-        try:
-            proc = subprocess.run(cmd, capture_output=True, text=True,
-                                  timeout=420)
-        except Exception as e:
-            print(f"[music] yt-dlp failed ({e})")
-            continue
-        for line in (proc.stdout + proc.stderr).splitlines()[-3:]:
-            print("[yt-dlp]", line[:200])
-        got = sorted((p for p in outdir.glob("music*.*")
-                      if p.stat().st_size > 20000),
-                     key=lambda p: p.stat().st_mtime)
-        if got:
-            return got[0]
+        for cand in _music_candidates(query, per_query):
+            if cand["id"] in seen:
+                continue
+            seen.add(cand["id"])
+            if not track_matches(track, cand["title"], cand["uploader"]):
+                print(f"[music] reject mismatch: {cand['title']!r} "
+                      f"by {cand['uploader']!r} "
+                      f"(want {track.get('title')!r} / "
+                      f"{track.get('artist')!r})")
+                continue
+            print(f"[music] match: {cand['title']!r} "
+                  f"by {cand['uploader']!r}")
+            before = set(outdir.glob("music*.*"))
+            cmd = [sys.executable, "-m", "yt_dlp", *_ytdlp_args(),
+                   "--no-playlist",
+                   "-f", "bestaudio[ext=m4a]/bestaudio/best",
+                   "--max-filesize", "40M",
+                   "--match-filter", "duration < 900",
+                   "-o", str(outdir / f"music{qi}_%(id)s.%(ext)s"),
+                   cand["url"]]
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True,
+                                      timeout=420)
+            except Exception as e:
+                print(f"[music] yt-dlp failed ({e})")
+                continue
+            for line in (proc.stdout + proc.stderr).splitlines()[-3:]:
+                print("[yt-dlp]", line[:200])
+            got = sorted((p for p in outdir.glob("music*.*")
+                          if p not in before and p.stat().st_size > 20000),
+                         key=lambda p: p.stat().st_mtime)
+            if got:
+                return got[0]
+            print("[music] matched candidate download produced no file; "
+                  "trying next")
+    print("[music] no validated candidate; synth beat fallback")
     return None
 
 
