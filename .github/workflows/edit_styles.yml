@@ -1,18 +1,20 @@
 name: edit-styles
-# Three edit styles: marvel_beatsync / anime_ranking / positive_villain.
-# Renders -> private YouTube draft -> Telegram approval (existing flow).
-# Publish tap -> YouTube public + Instagram Reel (+ Facebook if configured).
+# Edit styles: marvel_beatsync / anime_ranking / positive_villain /
+# bollywood_romance. Renders -> private YouTube draft -> Telegram
+# approval (existing flow). Publish tap -> YouTube public + Instagram
+# Reel (+ Facebook if configured); YouTube limit -> Instagram only,
+# YouTube pending-retry. Nothing public before Bharat taps Publish.
 on:
-  schedule: [{cron: "30 6 * * *"}]   # 12:00 IST daily, random style rotation
+  schedule: [{cron: "30 6 * * *"}]   # 12:00 IST daily, random style rotation (incl. bollywood_romance)
   workflow_dispatch:
     inputs:
       style:
         description: "Edit style"
         type: choice
         default: random
-        options: [random, marvel_beatsync, anime_ranking, positive_villain]
+        options: [random, marvel_beatsync, anime_ranking, positive_villain, bollywood_romance]
       topic:
-        description: "Topic / character override (optional)"
+        description: "Topic / character / film override (optional, e.g. Jab We Met)"
         required: false
         default: ""
       music:
@@ -21,7 +23,7 @@ on:
         default: trending
         options: [trending, synth, off]
       music_track:
-        description: "Force track (pool title, e.g. Love Me; optional)"
+        description: "Force track (pool title, e.g. Janiye; optional)"
         required: false
         default: ""
 permissions: {contents: write}
