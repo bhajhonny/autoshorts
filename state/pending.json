@@ -4,5 +4,30 @@
   "desc": "Black Panther beat-sync edit. Clips: Marvel official trailers/scenes, short segments for edit commentary. #marvel #mcu #edit #shorts\n\n#shorts #story #animation",
   "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-mh6DlcJI7nw/out.mp4",
   "tag": "pending-mh6DlcJI7nw"
+ },
+ "p801a57bdd6955a2a": {
+  "title": "Black Panther x WAKANDA | Marvel Edit",
+  "desc": "Black Panther beat-sync edit. Clips: Marvel official trailers/scenes, short segments for edit commentary. #marvel #mcu #edit #shorts\nMusic: Love Me - JMSN (trending Shorts sound)\n\n#shorts #story #animation",
+  "tags": [
+   "marvel",
+   "mcu",
+   "black panther",
+   "edit",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-p801a57bdd6955a2a/out.mp4",
+  "tag": "pending-p801a57bdd6955a2a",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797629091
  }
 }
