@@ -203,5 +203,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797684328
+ },
+ "pda094fe4b6ef09bc": {
+  "title": "Online class ka bahana, WiFi gaya 💀",
+  "desc": "Online class ka bahana, WiFi gaya 💀\n.\n.\n.\n#animation #hindimemes #connectwithcommunity #humor #cartoon\n\n#shorts #story #animation",
+  "tags": [
+   "animation",
+   "hindimemes",
+   "humor",
+   "cartoon",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-pda094fe4b6ef09bc/out.mp4",
+  "tag": "pending-pda094fe4b6ef09bc",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797707412
  }
 }
