@@ -102,6 +102,13 @@ jobs:
           EDIT_MUSIC_TRACK: ${{ github.event_name == 'workflow_dispatch' && inputs.music_track || '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          # Pixabay stock fallback when YouTube clips bot-block:
+          # CLIP_SOURCE auto = YouTube first, then stock (stock =
+          # stock only, youtube = no fallback). Key is a one-time
+          # free Pixabay signup, pasted by Bharat into GitHub
+          # secrets -- never in chat or code.
+          CLIP_SOURCE: auto
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python pipeline/make_edit.py --style "$EDIT_STYLE" --topic "$EDIT_TOPIC" --out out.mp4 --script script.json
       - name: Upload video artifact (recovery copy)
         if: always()
