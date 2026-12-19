@@ -305,7 +305,8 @@ _STYLE_ALIASES = {"3_d": "3d", "three_d": "3d", "roblox": "3d",
                   "2_d": "2d", "two_d": "2d", "flat": "2d", "cartoon": "2d",
                   "golu": "2d"}
 EDIT_STYLE = ("marvel_beatsync", "anime_ranking", "positive_villain",
-              "bollywood_romance", "hindi_meme_cartoon", "random")
+              "bollywood_romance", "hindi_meme_cartoon", "taarak_mehta",
+              "random")
 _EDIT_STYLE_ALIASES = {
     "marvel": "marvel_beatsync", "beatsync": "marvel_beatsync",
     "anime": "anime_ranking", "ranking": "anime_ranking",
@@ -316,6 +317,9 @@ _EDIT_STYLE_ALIASES = {
     "meme": "hindi_meme_cartoon", "meme_cartoon": "hindi_meme_cartoon",
     "hindi_meme": "hindi_meme_cartoon", "wag_guy": "hindi_meme_cartoon",
     "wagguy": "hindi_meme_cartoon", "cartoon_meme": "hindi_meme_cartoon",
+    "taarak": "taarak_mehta", "tmkoc": "taarak_mehta",
+    "jethalal": "taarak_mehta", "gokuldham": "taarak_mehta",
+    "society_comedy": "taarak_mehta",
     "any": "random", "": "random",
 }
 EDIT_MUSIC = ("trending", "synth", "off")

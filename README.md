@@ -18,7 +18,7 @@ private upload to YouTube -> Telegram asks you -> tap Publish -> YouTube public 
 
 Tips: review the first 2 weeks closely; YouTube demonetizes repetitive mass-produced channels, so keep varying stories.
 
-## Edit styles (marvel_beatsync / anime_ranking / positive_villain)
+## Edit styles (marvel_beatsync / anime_ranking / positive_villain / bollywood_romance / hindi_meme_cartoon / taarak_mehta)
 
 `pipeline/make_edit.py` renders three short-form edit styles into the same
 approval flow (private YouTube draft -> Telegram -> Publish tap -> YouTube
@@ -30,6 +30,12 @@ public + Instagram Reel, plus Facebook Page video if configured):
   hard cuts (~40s).
 - `positive_villain` — letterboxed villain clips, ironic positive AI
   narration (edge-tts) with captions (~48s).
+- `taarak_mehta` — original society-comedy edit (TMKOC-Shorts feel:
+  dialogue hook, character label, meme captions, punchline card,
+  ~24s). No show clips/audio ever: Pixabay stock footage + original
+  Hinglish lines only (`pipeline/taarak_mehta.py`,
+  `pipeline/taarak_pool.json`); needs the `PIXABAY_API_KEY` secret.
+  Topic override picks a scenario, e.g. `bapuji_don`, `jetha_dimag`.
 
 Run manually: Actions -> **edit-styles** -> Run workflow -> pick style/topic.
 It also runs daily 12:00 IST with a random style. Local test:
