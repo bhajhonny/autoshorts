@@ -10,8 +10,15 @@ then). Reject -> deletes the draft.
 Pending entries may have youtube_id=null (draft upload failed, e.g.
 uploadLimitExceeded): Publish then retries the upload from the hosted
 release-asset copy. Nothing goes public before the Publish tap.
+
+This poller is the ONLY getUpdates reader on the shared bot (central
+poller). Drafts from bhajhonny/movies-view- carry callbacks
+1:p:mw:<draft-id> / 1:r:mw:<draft-id>; those taps are routed to that
+repo via repository_dispatch (approval-action) using the DISPATCH_PAT
+secret, and movies-view- publishes/rejects there. Legacy autoshorts
+callbacks ok:<key> / no:<key> keep working unchanged.
 """
-import sys, os, time, subprocess, requests
+import re, sys, os, time, subprocess, requests
 sys.path.insert(0, os.path.dirname(__file__))
 from common import yt, tg, load, save, require_env, with_repo_caption
 from draft_and_notify import upload_youtube_private, classify_upload_error
@@ -21,6 +28,101 @@ def release_del(tag):
     if tag:
         subprocess.run(["gh", "release", "delete", tag,
                         "--cleanup-tag", "-y"], check=False)
+
+
+# --- movies-view- central-poller routing (repo code "mw") ---
+MW_CALLBACK_RE = re.compile(r"^1:(p|r):mw:([A-Za-z0-9_-]+)$")
+MW_DISPATCH_URL = ("https://api.github.com/repos/bhajhonny/"
+                   "movies-view-/dispatches")
+
+
+def parse_mw_callback(data):
+    """Return ("publish"|"reject", draft_id) for movies-view- taps,
+    else None. Legacy ok:/no: callbacks return None here."""
+    m = MW_CALLBACK_RE.match(data or "")
+    if not m:
+        return None
+    return ("publish" if m.group(1) == "p" else "reject", m.group(2))
+
+
+def dispatch_movies_view(action, draft_id, notify, post=requests.post,
+                         pat=None):
+    """Fire repository_dispatch approval-action at movies-view-.
+
+    Returns True on HTTP 204. Missing DISPATCH_PAT or a failed dispatch
+    is logged and told to Bharat on Telegram (never silently dropped,
+    never raises into the poller loop). The draft stays pending in
+    movies-view-, so the tap can be repeated after the fix.
+    """
+    pat = (os.environ.get("DISPATCH_PAT", "") if pat is None
+           else pat).strip()
+    if not pat or pat == "...":
+        print("[mw] WARNING: DISPATCH_PAT secret missing in autoshorts; "
+              f"cannot route {action} for movies-view- draft {draft_id}")
+        notify("⚠️ movies-view- draft par tap mila, lekin DISPATCH_PAT "
+               "secret autoshorts repo me missing hai, isliye tap "
+               "movies-view- tak nahi gaya. Draft wahi pending hai — "
+               "DISPATCH_PAT add karke Publish/Reject dobara dabana.")
+        return False
+    try:
+        r = post(MW_DISPATCH_URL,
+                 headers={"Authorization": f"Bearer {pat}",
+                          "Accept": "application/vnd.github+json",
+                          "X-GitHub-Api-Version": "2022-11-28"},
+                 json={"event_type": "approval-action",
+                       "client_payload": {"action": action,
+                                          "draft_id": draft_id}},
+                 timeout=30)
+    except Exception as e:
+        print(f"[mw] dispatch failed for {action} {draft_id}: "
+              f"{repr(e)[:200]}")
+        notify(f"⚠️ movies-view- {action} tap route nahi hua "
+               f"(dispatch error). Draft pending hai, dobara try karna.")
+        return False
+    if r.status_code == 204:
+        print(f"[mw] routed {action} for movies-view- draft {draft_id}")
+        return True
+    print(f"[mw] dispatch failed for {action} {draft_id}: "
+          f"HTTP {r.status_code} {getattr(r, 'text', '')[:200]}")
+    notify(f"⚠️ movies-view- {action} tap route nahi hua "
+           f"(GitHub HTTP {r.status_code}). DISPATCH_PAT ki permission "
+           "check karo (movies-view- par Contents read/write). "
+           "Draft pending hai, dobara try karna.")
+    return False
+
+
+def handle_callback(data, pend, notify, answer,
+                    dispatch=dispatch_movies_view,
+                    publish_fn=None, reject_fn=None):
+    """Route one Telegram callback. Mutates pend for legacy drafts.
+
+    movies-view- (mw) taps dispatch cross-repo and never touch local
+    pending state. Legacy ok:/no: behave exactly as before. Unknown
+    callbacks are answered and ignored (never treated as Reject).
+    """
+    mw = parse_mw_callback(data)
+    if mw:
+        answer()
+        dispatch(mw[0], mw[1], notify)
+        return
+    if ":" not in (data or ""):
+        return
+    act, key = data.split(":", 1)
+    if act not in ("ok", "no"):
+        answer()
+        print(f"[approvals] ignoring unknown callback: {data[:40]}")
+        return
+    item = pend.get(key)
+    answer()
+    if not item:
+        return
+    # Legacy entries: key was the YouTube id, no youtube_id field.
+    if "youtube_id" not in item:
+        item["youtube_id"] = key
+    done = (publish_fn or publish)(key, item, notify) if act == "ok" \
+        else (reject_fn or reject)(key, item, notify)
+    if done:
+        pend.pop(key, None)
 
 
 def instagram(item):
@@ -234,18 +336,10 @@ def main():
             data = cb.get("data") or ""
             if chat is None or str(chat) != chat_id or ":" not in data:
                 continue
-            act, key = data.split(":", 1)
-            item = pend.get(key)
-            tg("answerCallbackQuery", callback_query_id=cb["id"])
-            if not item:
-                continue
-            # Legacy entries: key was the YouTube id, no youtube_id field.
-            if "youtube_id" not in item:
-                item["youtube_id"] = key
-            done = publish(key, item, notify) if act == "ok" \
-                else reject(key, item, notify)
-            if done:
-                pend.pop(key, None)
+            handle_callback(
+                data, pend, notify,
+                answer=lambda: tg("answerCallbackQuery",
+                                  callback_query_id=cb["id"]))
         except Exception as e:
             print("skipping update due to error:", repr(e)[:200])
 
