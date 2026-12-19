@@ -58,6 +58,17 @@ help. Env knobs: YTDLP_CLIENTS (comma list overriding the ladder),
 YTDLP_USE_COOKIES=auto|never|first (default auto = last),
 YTDLP_POT_BASE_URL (default http://127.0.0.1:4416),
 YTDLP_MAX_ATTEMPTS, YTDLP_CLIENT_BACKOFF_SECONDS.
+
+Stock fallback: when the yt-dlp clip download still fails (bot-check
+on Actions), bollywood_romance / anime_ranking / positive_villain /
+marvel_beatsync fall back to Pixabay stock footage
+(pipeline/stock_clips.py, PIXABAY_API_KEY secret) instead of dying.
+CLIP_SOURCE=auto (default: YouTube first, then stock) | stock
+(stock only) | youtube (no fallback, old behaviour). Stock use is
+never silent: it is logged and noted in the description/caption
+(Telegram Repo line unchanged). Stock is generic footage -- no film
+stars, anime or MCU scenes -- so anime rank labels switch to generic
+stock labels rather than naming characters who are not on screen.
 """
 import concurrent.futures
 import json
@@ -77,6 +88,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bollywood_romance as BR
 import meme_cartoon as MC
 import enums as E
+import stock_clips as SC
 
 W, H = 1080, 1920
 STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain",
@@ -1265,6 +1277,83 @@ def download_bollywood_clips(topic, outdir, max_montage=3, per_query=8):
     return dialogue, clips
 
 
+# ------------------------------------------------- Pixabay stock fallback
+STOCK_STYLES = ("bollywood_romance", "anime_ranking",
+                "positive_villain", "marvel_beatsync")
+STOCK_QUERIES = SC.STYLE_QUERIES
+# Generic on-screen labels for stock anime ranks (#5 first): stock
+# animation must never be labelled with a character who is not in it.
+STOCK_RANK_LABELS = ["Neon Nights", "City Lights", "Animation",
+                     "Dream World", "Top Pick"]
+
+
+def clip_source(env=None):
+    """CLIP_SOURCE=auto|youtube|stock (default auto; invalid -> auto)."""
+    env = os.environ if env is None else env
+    mode = (env.get("CLIP_SOURCE") or "auto").strip().lower()
+    if mode not in ("auto", "youtube", "stock"):
+        print(f"[clips] ignoring invalid CLIP_SOURCE={mode!r}; using auto")
+        return "auto"
+    return mode
+
+
+def resolve_clips(style, youtube_fn, outdir, count=3, env=None,
+                  stock_fn=None):
+    """Run the clip source ladder for one style.
+
+    Returns (result, stock_used, attributions). `result` is whatever
+    youtube_fn() returns (clips / rank blocks / (dialogue, clips))
+    when YouTube wins, or a list of stock clip Paths when stock wins;
+    the caller shapes it. auto = YouTube first, stock only on
+    failure; stock = stock only; youtube = no fallback. Raises if
+    every allowed source fails, naming both failures.
+    """
+    mode = clip_source(env)
+    if style not in STOCK_STYLES or mode == "youtube":
+        return youtube_fn(), False, []
+
+    def stock():
+        if stock_fn is not None:
+            return stock_fn(style, outdir, count)
+        return SC.fetch_stock_clips_detailed(style, outdir, count=count)
+
+    if mode == "stock":
+        print(f"[stock] CLIP_SOURCE=stock: Pixabay stock only for {style}")
+        paths, attributions = stock()
+        if not paths:
+            raise RuntimeError(
+                f"CLIP_SOURCE=stock but no Pixabay stock clips for "
+                f"{style} (is the PIXABAY_API_KEY secret set?)")
+        return paths, True, attributions
+    try:
+        return youtube_fn(), False, []
+    except Exception as yt_error:
+        print(f"[stock] YouTube clip download failed for {style} "
+              f"({yt_error}); falling back to Pixabay stock footage")
+        paths, attributions = stock()
+        if not paths:
+            raise RuntimeError(
+                f"YouTube clips failed for {style} ({yt_error}) and "
+                "Pixabay stock fallback found nothing (is the "
+                "PIXABAY_API_KEY secret set?)") from yt_error
+        print(f"[stock] FALLBACK ACTIVE for {style}: "
+              f"{len(paths)} Pixabay stock clip(s), not YouTube footage")
+        return paths, True, attributions
+
+
+def apply_stock_note(topic, attributions):
+    """Copy of topic whose description/caption disclose stock use."""
+    note = "Stock footage: Pixabay (YouTube clips unavailable)."
+    if attributions:
+        note += " " + "; ".join(attributions)
+    topic = dict(topic)
+    topic["description"] = (topic.get("description", "").rstrip()
+                            + "\n" + note).strip()
+    caption = (topic.get("caption") or "").rstrip()
+    topic["caption"] = (caption + "\n" + note).strip() if caption else note
+    return topic
+
+
 def probe_duration(path):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -1719,15 +1808,35 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
                                    music_path, rng)
     rank_blocks = None
     dialogue_clip = None
+    stock_used, stock_attributions = False, []
     if style == "bollywood_romance" and not source_clips and not synthetic:
-        dialogue_clip, clips = download_bollywood_clips(
-            topic, workdir / "clips")
+        result, stock_used, stock_attributions = resolve_clips(
+            style, lambda: download_bollywood_clips(topic, workdir / "clips"),
+            workdir / "clips", count=3)
+        if stock_used:
+            # No dialogue hook in stock: montage-only romantic edit.
+            dialogue_clip, clips = None, result
+        else:
+            dialogue_clip, clips = result
     elif style == "anime_ranking" and not source_clips and not synthetic:
         # Per-character validated clips; labels always match footage.
-        rank_blocks = download_character_clips(topic["chars"],
-                                               workdir / "clips")
-        topic = dict(topic, chars=[c for c, _ in rank_blocks])
-        clips = [path for _, paths in rank_blocks for path in paths]
+        result, stock_used, stock_attributions = resolve_clips(
+            style,
+            lambda: download_character_clips(topic["chars"],
+                                             workdir / "clips"),
+            workdir / "clips", count=5)
+        if stock_used:
+            clips = result
+            labels = STOCK_RANK_LABELS[-len(clips):]
+            rank_blocks = [(label, [path])
+                           for label, path in zip(labels, clips)]
+            topic = dict(topic, chars=labels,
+                         hook="Top 5 Stock Animation Moments",
+                         title="Top 5 Stock Animation Moments")
+        else:
+            rank_blocks = result
+            topic = dict(topic, chars=[c for c, _ in rank_blocks])
+            clips = [path for _, paths in rank_blocks for path in paths]
     elif source_clips:
         clips = [Path(c) for c in source_clips]
         if style == "anime_ranking":
@@ -1741,7 +1850,20 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
             rank_blocks = [(c, [clips[i]])
                            for i, c in enumerate(topic["chars"])]
     else:
-        clips = download_clips(topic["queries"], workdir / "clips")
+        # marvel_beatsync / positive_villain (meme cartoon returned
+        # above; supplied/synthetic clips took the branches above).
+        clips, stock_used, stock_attributions = resolve_clips(
+            style, lambda: download_clips(topic["queries"],
+                                          workdir / "clips"),
+            workdir / "clips", count=3)
+    if stock_used:
+        topic = apply_stock_note(topic, stock_attributions)
+        if style == "marvel_beatsync":
+            # Generic stock city/action footage is not the named
+            # character; do not burn his name over it.
+            topic = dict(topic, name="HERO")
+        print(f"[stock] {style} rendered from Pixabay stock footage; "
+              "caption/description disclose it")
     narration = None
     total = duration or topic["duration"]
     if style == "positive_villain":
@@ -1806,7 +1928,12 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
               "ranks": ([f"#{len(rank_blocks)-i} {c}"
                          for i, (c, _) in enumerate(rank_blocks)]
                         if rank_blocks else []),
-              "music": (track_credit(track) if track and music else mode)}
+              "music": (track_credit(track) if track and music else mode),
+              "clip_source": ("stock (Pixabay)" if stock_used
+                              else "youtube" if not (source_clips
+                                                     or synthetic)
+                              else "supplied/synthetic"),
+              "stock_attributions": stock_attributions}
     Path(script_path).write_text(json.dumps(script, indent=1, ensure_ascii=False),
                                  encoding="utf-8")
     print(f"[done] {style}: {out_path} ({Path(out_path).stat().st_size} bytes) "
