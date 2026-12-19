@@ -1,1 +1,1571 @@
-{"_comment":"Original Hindi meme-cartoon scenarios in the @wag_guy format (flat 2D skit, top banner hook, 3 dialogue beats, exaggerated punchline). All jokes/lines are original; no captions or audio copied. Beats: who/expr/action/sfx enums are validated in meme_cartoon.py, unknown values fall back, never crash.","scenarios":[{"banner":"Mummy ne WiFi band kar diya 💀","beats":[{"action":"point","expr":"angry","line":"बेटा, मोबाइल छोड़ो और पढ़ने बैठो!","sfx":"none","who":"mummy"},{"action":"phone","expr":"smug","line":"मम्मी, मैं तो ऑनलाइन क्लास ले रहा था!","sfx":"pop","who":"hero"},{"action":"shake","expr":"shock","line":"क्लास में ये गेम की आवाज़ कहाँ से आ रही है?","sfx":"scratch","who":"mummy"},{"action":"fall","expr":"cry","line":"वो... मैथ्स का नया लेवल था मम्मी!","sfx":"boom","who":"hero"}],"caption":"Padhai ka bahana, WiFi ka nishana 💀","id":"mummy_wifi","set":"living_room"},{"banner":"Dost ne udhaar maanga, phir gayab 💀","beats":[{"action":"point","expr":"grin","line":"भाई, बस पाँच सौ दे दे, कल पक्का लौटा दूँगा!","sfx":"none","who":"dost"},{"action":"shake","expr":"shock","line":"कल मतलब? पिछले साल वाला कल?","sfx":"pop","who":"hero"},{"action":"jump","expr":"love","line":"भाई तू तो मेरा सगा भाई है!","sfx":"drum","who":"dost"},{"action":"fall","expr":"cry","line":"सगा भाई हूँ, इसीलिए तो डर रहा हूँ!","sfx":"trombone","who":"hero"}],"caption":"Udhaar diya, dost gaya 💀","id":"dost_udhaar","set":"street"},{"banner":"Exam se ek raat pehle ka tutorial 💀","beats":[{"action":"point","expr":"grin","line":"दोस्तों, एक रात में पूरा सिलेबस खत्म करने का तरीका!","sfx":"none","who":"hero"},{"action":"book","expr":"normal","line":"पहला स्टेप क्या है भाई?","sfx":"pop","who":"dost"},{"action":"jump","expr":"smug","line":"पहला स्टेप... भगवान पर भरोसा रखो!","sfx":"drum","who":"hero"},{"action":"shake","expr":"shock","line":"और दूसरा स्टेप?","sfx":"scratch","who":"dost"},{"action":"fall","expr":"cry","line":"दूसरा स्टेप कोई है ही नहीं!","sfx":"boom","who":"hero"}],"caption":"0% preparation, 100% confidence 💀","id":"exam_tutorial","set":"bedroom"},{"banner":"Papa ko result batane gaya tha 💀","beats":[{"action":"shake","expr":"cry","line":"पापा, रिज़ल्ट आ गया... बस थोड़े नंबर कम हैं।","sfx":"none","who":"hero"},{"action":"point","expr":"angry","line":"थोड़े मतलब कितने?","sfx":"pop","who":"papa"},{"action":"idle","expr":"smug","line":"सौ में से... बस नब्बे कम हैं।","sfx":"scratch","who":"hero"},{"action":"jump","expr":"shock","line":"बेटा, ये थोड़े नहीं, ये तो पूरा रिज़ल्ट ही कम है!","sfx":"boom","who":"papa"}],"caption":"Result se zyada papa ka reaction 💀","id":"papa_result","set":"living_room"},{"banner":"Behan ka charger chura liya 💀","beats":[{"action":"point","expr":"angry","line":"मम्मी! मेरा चार्जर फिर गायब है!","sfx":"none","who":"behan"},{"action":"idle","expr":"sleepy","line":"मैंने नहीं लिया, मैं तो सो रहा था!","sfx":"pop","who":"hero"},{"action":"phone","expr":"smug","line":"तो तेरे फोन में चार्जिंग का निशान क्यों है?","sfx":"scratch","who":"behan"},{"action":"run","expr":"cry","line":"फोन खुद चलकर आ गया होगा दीदी!","sfx":"boom","who":"hero"}],"caption":"Charger mera, ilzaam bhi mera 💀","id":"behan_charger","set":"bedroom"},{"banner":"Le main raat 2 baje match dekhte hue 💀","beats":[{"action":"point","expr":"angry","line":"रात के दो बज गए, सो जा अब!","sfx":"none","who":"mummy"},{"action":"jump","expr":"grin","line":"मम्मी, बस आखिरी ओवर बचा है!","sfx":"drum","who":"hero"},{"action":"shake","expr":"shock","line":"ये आखिरी ओवर तीन घंटे से चल रहा है!","sfx":"scratch","who":"mummy"},{"action":"dance","expr":"cry","line":"मैच में अभी जान बची है मम्मी!","sfx":"boom","who":"hero"}],"caption":"Neend gayi, match nahi gaya 💀","id":"cricket_2am","set":"bedroom"},{"banner":"Homework kutta kha gaya sir 💀","beats":[{"action":"point","expr":"angry","line":"होमवर्क कहाँ है तुम्हारा?","sfx":"none","who":"teacher"},{"action":"idle","expr":"smug","line":"सर, कुत्ता खा गया!","sfx":"pop","who":"hero"},{"action":"shake","expr":"shock","line":"तुम्हारे घर तो कुत्ता है ही नहीं!","sfx":"scratch","who":"teacher"},{"action":"fall","expr":"grin","line":"इसीलिए तो बाहर से मँगवाया था सर!","sfx":"boom","who":"hero"}],"caption":"Purana bahana, naya style 💀","id":"teacher_homework","set":"classroom"},{"banner":"Mehman aaye to main gayab 💀","beats":[{"action":"point","expr":"grin","line":"बेटा, मेहमानों के लिए चाय बना दो!","sfx":"none","who":"mummy"},{"action":"book","expr":"cry","line":"मम्मी, मैं तो पढ़ रहा था!","sfx":"pop","who":"hero"},{"action":"shake","expr":"smug","line":"पढ़ाई चाय के बाद भी हो जाएगी!","sfx":"drum","who":"mummy"},{"action":"fall","expr":"shock","line":"मेहमान नहीं, ये तो मेरा इम्तिहान है!","sfx":"trombone","who":"hero"}],"caption":"Chai banane ka kaam, hamesha mera 💀","id":"mummy_guest","set":"kitchen"},{"banner":"Mummy ke saamne shareef dost 💀","beats":[{"action":"jump","expr":"love","line":"आंटी जी, प्रणाम! आप कितनी अच्छी हैं!","sfx":"none","who":"dost"},{"action":"idle","expr":"grin","line":"कितना संस्कारी लड़का है!","sfx":"pop","who":"mummy"},{"action":"point","expr":"shock","line":"मम्मी, ये वही है जो कल मेरी टिफिन खा गया था!","sfx":"scratch","who":"hero"},{"action":"dance","expr":"smug","line":"आंटी, ये मज़ाक कर रहा है, मैं तो संत हूँ!","sfx":"boom","who":"dost"}],"caption":"Friend nahi, full actor hai 💀","id":"dost_actor","set":"street"},{"banner":"Papa ko phone sikhaya tha 💀","beats":[{"action":"phone","expr":"shock","line":"बेटा, ये फोटो कहाँ गया?","sfx":"none","who":"papa"},{"action":"point","expr":"normal","line":"पापा, आपने डिलीट दबा दिया होगा!","sfx":"pop","who":"hero"},{"action":"shake","expr":"cry","line":"मैंने तो सिर्फ स्क्रीन साफ की थी!","sfx":"scratch","who":"papa"},{"action":"fall","expr":"shock","line":"पापा, आपने गैलरी ही साफ कर दी!","sfx":"boom","who":"hero"}],"caption":"Ek photo ke liye pura din gaya 💀","id":"papa_phone","set":"living_room"},{"banner":"500 ka note nikla jeb se 💀","beats":[{"action":"idle","expr":"cry","line":"यार, जेब में सिर्फ दस रुपये हैं।","sfx":"none","who":"hero"},{"action":"point","expr":"normal","line":"दिखा तो सही, कितने हैं?","sfx":"pop","who":"dost"},{"action":"jump","expr":"shock","line":"अरे! ये तो पाँच सौ का नोट है!","sfx":"drum","who":"hero"},{"action":"dance","expr":"grin","line":"पार्टी तो बनती है भाई!","sfx":"boom","who":"dost"}],"caption":"10 samjha tha, 500 nikla 💀","id":"kharcha_paani","set":"street"},{"banner":"Alarm snooze karne ka nateeja 💀","beats":[{"action":"idle","expr":"sleepy","line":"बस पाँच मिनट और सोने दो!","sfx":"bell","who":"hero"},{"action":"shake","expr":"angry","line":"उठो! स्कूल की बस निकल गई!","sfx":"pop","who":"mummy"},{"action":"jump","expr":"shock","line":"क्या? अभी तो पाँच मिनट ही हुए थे!","sfx":"scratch","who":"hero"},{"action":"point","expr":"smug","line":"पाँच मिनट तुम्हारे, दो घंटे मेरे!","sfx":"boom","who":"mummy"}],"caption":"5 minute aur, phir seedha late 💀","id":"subah_alarm","set":"bedroom"},{"banner":"AI se khana banane gaya tha 💀","beats":[{"action":"point","expr":"smug","line":"आज मैं खुद खाना बनाऊँगा, सब देखो!","sfx":"none","who":"hero"},{"action":"shake","expr":"shock","line":"कुकर की सीटी क्यों नहीं बज रही?","sfx":"pop","who":"behan"},{"action":"idle","expr":"grin","line":"शायद खाना ध्यान से बन रहा है!","sfx":"drum","who":"hero"},{"action":"run","expr":"cry","line":"ध्यान से नहीं, धमाके से बनेगा!","sfx":"boom","who":"behan"}],"caption":"Recipe AI ki, dhamaka mera 💀","id":"chatgpt_cooker","set":"kitchen"},{"banner":"Monitor election haar gaya 💀","beats":[{"action":"point","expr":"grin","line":"दोस्तों, मैं सबसे अच्छा मॉनिटर बनूँगा!","sfx":"none","who":"hero"},{"action":"jump","expr":"love","line":"भाई, हम तेरे साथ हैं!","sfx":"drum","who":"dost"},{"action":"book","expr":"normal","line":"परिणाम: तुम्हें सिर्फ एक वोट मिला है।","sfx":"scratch","who":"teacher"},{"action":"fall","expr":"cry","line":"वो एक वोट भी मेरा खुद का था!","sfx":"trombone","who":"hero"}],"caption":"Apno ne hi vote nahi diya 💀","id":"monitor_election","set":"classroom"}]}
+{
+ "_comment": "Original Hindi meme-cartoon scenarios. Comedy structure per scenario: 0-2s Hinglish hook banner, setup, escalation (lie/backfire), unexpected twist (see 'twist'), short reaction beat, visual punchline that callbacks the banner token in 'callback' (must appear in banner AND punchline line) so the ending loops back to the hook. Specific Indian details (amounts, apps, exams, food) in every scenario; short punchy Devanagari dialogue; no generic moral endings. All jokes/lines original; no creator dialogue/art copied. Enums + structure validated by validate_scenario() in meme_cartoon.py.",
+ "scenarios": [
+  {
+   "id": "mummy_wifi",
+   "set": "living_room",
+   "banner": "Mummy ne WiFi band kiya, class bhi gayi 💀",
+   "caption": "Online class ka bahana, WiFi gaya 💀",
+   "callback": "WiFi",
+   "twist": "behan reveals the game score behind the online-class lie",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "pop",
+     "line": "बेटा! WiFi बंद, अब पढ़ाई शुरू!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "none",
+     "line": "मम्मी, ऑनलाइन क्लास चल रही है!"
+    },
+    {
+     "role": "escalation",
+     "who": "mummy",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "क्लास में गोलियाँ क्यों चल रही हैं?"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "मम्मी, ये तो उसका गेम स्कोर है!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "दीदी?! तुम कब आईं?"
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "boom",
+     "line": "WiFi गया, अब फोन भी गया!"
+    }
+   ]
+  },
+  {
+   "id": "dost_udhaar",
+   "set": "street",
+   "banner": "Dost ko ₹500 diye, dost hi gayab 💀",
+   "caption": "Udhaar diya, dost gaya 💀",
+   "callback": "₹500",
+   "twist": "the promised UPI repayment account turns out to be closed",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "dost",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "pop",
+     "line": "भाई, बस ₹500 दे, कल लौटा दूँगा!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "पिछला कल तो पिछले साल था!"
+    },
+    {
+     "role": "escalation",
+     "who": "dost",
+     "expr": "love",
+     "action": "jump",
+     "sfx": "drum",
+     "line": "भाई, कसम से UPI से भेजूँगा!"
+    },
+    {
+     "role": "twist",
+     "who": "hero",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "तेरा UPI तो बंद दिखा रहा है!"
+    },
+    {
+     "role": "reaction",
+     "who": "dost",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "अरे... पकड़ा गया!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "cry",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "₹500 गए, भाई भी गया!"
+    }
+   ]
+  },
+  {
+   "id": "exam_tutorial",
+   "set": "bedroom",
+   "banner": "Ek raat me 12 chapter? Tutorial dekho 💀",
+   "caption": "12 chapter, 0 taiyaari 💀",
+   "callback": "12 chapter",
+   "twist": "the tutorial guru is secretly watching reels himself",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "pop",
+     "line": "दोस्तों! एक रात में 12 चैप्टर खत्म!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "normal",
+     "action": "book",
+     "sfx": "none",
+     "line": "भाई, पहला स्टेप बता!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "jump",
+     "sfx": "drum",
+     "line": "पहला स्टेप: फोन साइड में रखो!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "पर तू तो रील देख रहा है!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "ये मोटिवेशन वाली रील है!"
+    },
+    {
+     "role": "punchline",
+     "who": "dost",
+     "expr": "cry",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "12 chapter छोड़, रील खत्म कर!"
+    }
+   ]
+  },
+  {
+   "id": "papa_result",
+   "set": "living_room",
+   "banner": "Maths me 100 me se 10 number aaye 💀",
+   "caption": "Result chhota, sazaa badi 💀",
+   "callback": "10 number",
+   "twist": "papa has already seen the answer copy with easy questions skipped",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "पापा... मैथ्स में 10 नंबर आए हैं।"
+    },
+    {
+     "role": "setup",
+     "who": "papa",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "none",
+     "line": "बाकी 90 नंबर कहाँ गए?"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "idle",
+     "sfx": "none",
+     "line": "पापा, कठिन वाले छोड़ दिए थे!"
+    },
+    {
+     "role": "twist",
+     "who": "papa",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "आसान वाले भी छोड़े हैं तूने!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "आपने कॉपी देख ली?!"
+    },
+    {
+     "role": "punchline",
+     "who": "papa",
+     "expr": "angry",
+     "action": "jump",
+     "sfx": "boom",
+     "line": "10 number आए, फोन गया महीना भर!"
+    }
+   ]
+  },
+  {
+   "id": "behan_charger",
+   "set": "bedroom",
+   "banner": "Behan ka charger, mera phone 100% 💀",
+   "caption": "Charger chori, saboot phone me 💀",
+   "callback": "100%",
+   "twist": "the stolen charging shows as 100 percent on his own phone",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "behan",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "pop",
+     "line": "मेरा चार्जर फिर कौन ले गया?"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "sleepy",
+     "action": "idle",
+     "sfx": "none",
+     "line": "मैं तो सो रहा था दीदी!"
+    },
+    {
+     "role": "escalation",
+     "who": "behan",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "none",
+     "line": "तो फोन 100% कैसे हुआ?"
+    },
+    {
+     "role": "twist",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "scratch",
+     "line": "फोन ने खुद चार्ज कर लिया होगा!"
+    },
+    {
+     "role": "reaction",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "स्क्रीनशॉट भेजूँ मम्मी को?"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "cry",
+     "action": "run",
+     "sfx": "boom",
+     "line": "100% चार्ज, 0% इज़्ज़त बची!"
+    }
+   ]
+  },
+  {
+   "id": "cricket_2am",
+   "set": "bedroom",
+   "banner": "Raat 2 baje, last over 3 ghante se 💀",
+   "caption": "Last over kabhi khatam nahi hota 💀",
+   "callback": "last over",
+   "twist": "behan reveals he is watching yesterday's replay, not a live match",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "pop",
+     "line": "रात के 2 बजे! सो जा अब!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "drum",
+     "line": "मम्मी, बस last over बचा है!"
+    },
+    {
+     "role": "escalation",
+     "who": "mummy",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "ये 3 घंटे से चल रहा है!"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "मम्मी, ये तो कल का रिप्ले है!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "दीदी, तुम फिर आ गईं?!"
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "boom",
+     "line": "last over खत्म, फोन मेरे पास!"
+    }
+   ]
+  },
+  {
+   "id": "teacher_homework",
+   "set": "classroom",
+   "banner": "Homework dog kha gaya, dog rent pe tha 💀",
+   "caption": "Purana bahana, rent wala dog 💀",
+   "callback": "rent",
+   "twist": "he admits he borrowed the neighbour's dog for the excuse",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "teacher",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "pop",
+     "line": "होमवर्क कहाँ है तुम्हारा?"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "smug",
+     "action": "idle",
+     "sfx": "none",
+     "line": "सर, कुत्ता खा गया!"
+    },
+    {
+     "role": "escalation",
+     "who": "teacher",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "तुम्हारे घर कुत्ता है ही नहीं!"
+    },
+    {
+     "role": "twist",
+     "who": "hero",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "scratch",
+     "line": "इसीलिए पड़ोसी का बुलाया था!"
+    },
+    {
+     "role": "reaction",
+     "who": "teacher",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "क्या?!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "grin",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "सर, कुत्ता rent पर लाया था!"
+    }
+   ]
+  },
+  {
+   "id": "subah_alarm",
+   "set": "bedroom",
+   "banner": "5 minute aur bola, bus nikal gayi 💀",
+   "caption": "5 minute ki neend, paidal school 💀",
+   "callback": "5 minute",
+   "twist": "he had switched the alarm off himself in his sleep",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "sleepy",
+     "action": "idle",
+     "sfx": "bell",
+     "line": "बस 5 minute और सोने दो!"
+    },
+    {
+     "role": "setup",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "उठ! स्कूल बस निकल गई!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "shock",
+     "action": "jump",
+     "sfx": "none",
+     "line": "क्या? अभी तो आँख बंद की थी!"
+    },
+    {
+     "role": "twist",
+     "who": "mummy",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "तूने अलार्म ही बंद कर दिया था!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "मम्मी, सच में?!"
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "boom",
+     "line": "5 minute सोया, अब पैदल स्कूल जा!"
+    }
+   ]
+  },
+  {
+   "id": "monitor_election",
+   "set": "classroom",
+   "banner": "Monitor election me sirf 1 vote mila 💀",
+   "caption": "Apno ne hi vote nahi diya 💀",
+   "callback": "1 vote",
+   "twist": "the single vote turns out to be his own",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "pop",
+     "line": "दोस्तों, मैं बेस्ट मॉनिटर बनूँगा!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "love",
+     "action": "jump",
+     "sfx": "drum",
+     "line": "भाई, हम तेरे साथ हैं!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "dance",
+     "sfx": "none",
+     "line": "कल से कोई होमवर्क नहीं!"
+    },
+    {
+     "role": "twist",
+     "who": "teacher",
+     "expr": "normal",
+     "action": "book",
+     "sfx": "scratch",
+     "line": "रिज़ल्ट: तुम्हें 1 vote मिला है।"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "सिर्फ़ एक?!"
+    },
+    {
+     "role": "punchline",
+     "who": "dost",
+     "expr": "grin",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "1 vote भी तेरा खुद का था!"
+    }
+   ]
+  },
+  {
+   "id": "dost_actor",
+   "set": "street",
+   "banner": "Dost mummy ke saamne sant ban gaya 💀",
+   "caption": "Friend nahi, full actor hai 💀",
+   "callback": "sant",
+   "twist": "his vrat claim collapses because he ate the parathas",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "dost",
+     "expr": "love",
+     "action": "jump",
+     "sfx": "pop",
+     "line": "आंटी जी, प्रणाम! कैसे हैं आप?"
+    },
+    {
+     "role": "setup",
+     "who": "mummy",
+     "expr": "grin",
+     "action": "idle",
+     "sfx": "none",
+     "line": "कितना संस्कारी लड़का है!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "shock",
+     "action": "point",
+     "sfx": "none",
+     "line": "मम्मी, ये मेरा टिफिन खा गया था!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "आंटी, मैं तो व्रत पर था कल!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "व्रत में पराठे?!"
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "boom",
+     "line": "sant जी, टिफिन वापस करो!"
+    }
+   ]
+  },
+  {
+   "id": "papa_otp",
+   "set": "living_room",
+   "banner": "Papa ne OTP family group me daal diya 💀",
+   "caption": "OTP gaya, 200 log dekh gaye 💀",
+   "callback": "OTP",
+   "twist": "the family group he forwarded it to has 200 members",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "papa",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "बेटा, ये OTP क्या होता है?"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "normal",
+     "action": "point",
+     "sfx": "none",
+     "line": "पापा, किसी को मत बताना!"
+    },
+    {
+     "role": "escalation",
+     "who": "papa",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "drum",
+     "line": "मैंने फैमिली ग्रुप में डाल दिया!"
+    },
+    {
+     "role": "twist",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "scratch",
+     "line": "ग्रुप में 200 लोग हैं पापा!"
+    },
+    {
+     "role": "reaction",
+     "who": "papa",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "अरे बाप रे!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "cry",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "OTP गया, बैंक भी डर गया!"
+    }
+   ]
+  },
+  {
+   "id": "maggi_delivery",
+   "set": "kitchen",
+   "banner": "₹49 ki maggi, delivery ₹79 alag 💀",
+   "caption": "Maggi sasti, delivery mehngi 💀",
+   "callback": "₹79",
+   "twist": "six maggi packets were already lying at home",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "मम्मी, मैगी सिर्फ़ ₹49 की है!"
+    },
+    {
+     "role": "setup",
+     "who": "mummy",
+     "expr": "normal",
+     "action": "point",
+     "sfx": "none",
+     "line": "ऑर्डर कर दे, भूख लगी है।"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "none",
+     "line": "डिलीवरी ₹79 और लगेगी!"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "घर में मैगी के 6 पैकेट हैं!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "क्या?! कब आए?"
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "boom",
+     "line": "₹79 डिलीवरी? खुद बना मैगी!"
+    }
+   ]
+  },
+  {
+   "id": "online_class_mic",
+   "set": "bedroom",
+   "banner": "Online class me mic on reh gaya 💀",
+   "caption": "Mic on, izzat off 💀",
+   "callback": "mic",
+   "twist": "mummy's background scolding is heard by the whole class",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "teacher",
+     "expr": "normal",
+     "action": "book",
+     "sfx": "pop",
+     "line": "कौन बोल रहा है बीच में?"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "none",
+     "line": "सर, मैं तो म्यूट हूँ!"
+    },
+    {
+     "role": "escalation",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "none",
+     "line": "बेटा, नहा ले, बदबू आ रही है!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "scratch",
+     "line": "भाई, पूरा क्लास सुन रहा है!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "mic ऑन था?!"
+    },
+    {
+     "role": "punchline",
+     "who": "teacher",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "boom",
+     "line": "mic बंद कर, हाज़िरी लग गई!"
+    }
+   ]
+  },
+  {
+   "id": "papa_signature",
+   "set": "classroom",
+   "banner": "Papa ke signature khud kar diye 💀",
+   "caption": "Signature nakli, papa asli aa gaye 💀",
+   "callback": "signature",
+   "twist": "papa walks in himself just as the teacher threatens to call him",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "teacher",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "pop",
+     "line": "ये signature पापा के नहीं लगते!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "smug",
+     "action": "idle",
+     "sfx": "none",
+     "line": "सर, पापा ने ही किए हैं!"
+    },
+    {
+     "role": "escalation",
+     "who": "teacher",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "none",
+     "line": "तो पापा को फोन करूँ?"
+    },
+    {
+     "role": "twist",
+     "who": "papa",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "scratch",
+     "line": "मैं तो खुद आया हूँ सर!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "पापा?! आप यहाँ?"
+    },
+    {
+     "role": "punchline",
+     "who": "papa",
+     "expr": "angry",
+     "action": "shake",
+     "sfx": "boom",
+     "line": "signature तेरे, सज़ा भी तेरी!"
+    }
+   ]
+  },
+  {
+   "id": "data_khatam",
+   "set": "street",
+   "banner": "1.5GB data raat 10 baje hi khatam 💀",
+   "caption": "Data gaya, dost ki reel jeet gayi 💀",
+   "callback": "1.5GB",
+   "twist": "dost admits he streamed everything in 4K on the hotspot",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "अरे! 1.5GB data खत्म हो गया!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "none",
+     "line": "भाई, हॉटस्पॉट चालू कर ना!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "angry",
+     "action": "shake",
+     "sfx": "none",
+     "line": "तेरी रीलों ने ही खाया है!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "smug",
+     "action": "jump",
+     "sfx": "scratch",
+     "line": "मैंने तो 4K में देखा था!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "4K में?!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "cry",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "1.5GB गया, दोस्ती भी गई!"
+    }
+   ]
+  },
+  {
+   "id": "momos_bill",
+   "set": "kitchen",
+   "banner": "Momos khaye, mummy ko bill mil gaya 💀",
+   "caption": "Momos mere, bartan bhi mere 💀",
+   "callback": "bill",
+   "twist": "the thrown-away bill somehow lands in mummy's pocket",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "dance",
+     "sfx": "pop",
+     "line": "आज मोमोज़ खाकर मज़ा आ गया!"
+    },
+    {
+     "role": "setup",
+     "who": "behan",
+     "expr": "smug",
+     "action": "phone",
+     "sfx": "none",
+     "line": "भैया, bill कहाँ है?"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "bill तो मैंने फेंक दिया था!"
+    },
+    {
+     "role": "twist",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "scratch",
+     "line": "bill मेरी जेब में कैसे आया?"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "मम्मी, वो..."
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "boom",
+     "line": "bill तेरा, बर्तन भी तेरे!"
+    }
+   ]
+  },
+  {
+   "id": "attendance_74",
+   "set": "classroom",
+   "banner": "Attendance 74% hai, exam kal hai 💀",
+   "caption": "Ek percent se saal atka 💀",
+   "callback": "74%",
+   "twist": "holidays start tomorrow so the one extra day never comes",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "अरे! मेरी अटेंडेंस 74% है!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "none",
+     "line": "भाई, 75% चाहिए होती है!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "point",
+     "sfx": "drum",
+     "line": "एक दिन गया तो हो जाएगी!"
+    },
+    {
+     "role": "twist",
+     "who": "teacher",
+     "expr": "normal",
+     "action": "book",
+     "sfx": "scratch",
+     "line": "कल से छुट्टियाँ शुरू हैं।"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "क्या?!"
+    },
+    {
+     "role": "punchline",
+     "who": "dost",
+     "expr": "grin",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "74% पर अटका, साल भी अटका!"
+    }
+   ]
+  },
+  {
+   "id": "gym_day1",
+   "set": "street",
+   "banner": "Gym ka pehla din, seedhi nahi chadhi 💀",
+   "caption": "Gym ek din, dard saat din 💀",
+   "callback": "gym",
+   "twist": "the 50 kilo lift was only the empty rod",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "pop",
+     "line": "आज से gym, बॉडी बनेगी!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "normal",
+     "action": "point",
+     "sfx": "none",
+     "line": "भाई, हल्का शुरू करना।"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "dance",
+     "sfx": "drum",
+     "line": "मैं तो 50 किलो उठाऊँगा!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "तूने खाली रॉड उठाई थी!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "पैर काँप रहे हैं!"
+    },
+    {
+     "role": "punchline",
+     "who": "dost",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "boom",
+     "line": "gym एक दिन, दर्द सात दिन!"
+    }
+   ]
+  },
+  {
+   "id": "sharma_ji_beta",
+   "set": "living_room",
+   "banner": "Sharma ji ke bete se compare kar diya 💀",
+   "caption": "Sharma ji gaye, main bach gaya 💀",
+   "callback": "Sharma ji",
+   "twist": "papa reveals Sharma ji himself wakes up at 11",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "pop",
+     "line": "Sharma ji के बेटे को देखो!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "none",
+     "line": "मम्मी, वो तो 98% लाया है!"
+    },
+    {
+     "role": "escalation",
+     "who": "mummy",
+     "expr": "grin",
+     "action": "idle",
+     "sfx": "none",
+     "line": "वो रोज़ 5 बजे उठता है!"
+    },
+    {
+     "role": "twist",
+     "who": "papa",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "scratch",
+     "line": "Sharma ji खुद 11 बजे उठते हैं!"
+    },
+    {
+     "role": "reaction",
+     "who": "mummy",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "आपको कैसे पता?"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "grin",
+     "action": "dance",
+     "sfx": "boom",
+     "line": "Sharma ji गए, मैं बच गया!"
+    }
+   ]
+  },
+  {
+   "id": "tatkal_ticket",
+   "set": "living_room",
+   "banner": "Tatkal ticket 10:01 pe hi khatam 💀",
+   "caption": "Tatkal gaya, agent jeet gaya 💀",
+   "callback": "Tatkal",
+   "twist": "behan had already booked through an agent",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "papa",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "Tatkal टिकट बुक कर जल्दी!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "none",
+     "line": "पापा, 10 बजे तैयार हूँ!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "साइट घूम रही है पापा!"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "मैंने एजेंट से करवा ली!"
+    },
+    {
+     "role": "reaction",
+     "who": "papa",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "pop",
+     "line": "सच में बेटी?"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "cry",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "Tatkal गया, एजेंट जीत गया!"
+    }
+   ]
+  },
+  {
+   "id": "exam_chit",
+   "set": "classroom",
+   "banner": "Chit le gaya, wahi question nahi aaya 💀",
+   "caption": "Chit gayi, number bhi gaye 💀",
+   "callback": "chit",
+   "twist": "teacher spots the paper before the right question even appears",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "smug",
+     "action": "idle",
+     "sfx": "pop",
+     "line": "आज तो फुल तैयारी है भाई!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "normal",
+     "action": "book",
+     "sfx": "none",
+     "line": "तूने पढ़ा कब?"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "drum",
+     "line": "chit में सब लिख लिया है!"
+    },
+    {
+     "role": "twist",
+     "who": "teacher",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "scratch",
+     "line": "कॉपी में ये कागज़ किसका है?"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "सर, वो..."
+    },
+    {
+     "role": "punchline",
+     "who": "dost",
+     "expr": "grin",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "chit गई, नंबर भी गए!"
+    }
+   ]
+  },
+  {
+   "id": "birthday_treat",
+   "set": "street",
+   "banner": "Birthday mera, treat doston ne maangi 💀",
+   "caption": "Treat ghar ki, bill zero 💀",
+   "callback": "treat",
+   "twist": "mummy has already cooked at home so the treat shifts home",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "dost",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "pop",
+     "line": "भाई, बर्थडे की treat कब है?"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "none",
+     "line": "मेरे पास सिर्फ़ ₹200 हैं!"
+    },
+    {
+     "role": "escalation",
+     "who": "dost",
+     "expr": "love",
+     "action": "point",
+     "sfx": "drum",
+     "line": "हम 10 लोग हैं भाई!"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "मम्मी ने घर पर खाना बनाया है!"
+    },
+    {
+     "role": "reaction",
+     "who": "dost",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "घर का खाना?!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "grin",
+     "action": "dance",
+     "sfx": "boom",
+     "line": "treat घर की, बिल ज़ीरो!"
+    }
+   ]
+  },
+  {
+   "id": "metro_card",
+   "set": "street",
+   "banner": "Metro card me sirf ₹10 bache the 💀",
+   "caption": "Metro ka plan, paidal ka safar 💀",
+   "callback": "₹10",
+   "twist": "the card balance is ten rupees, not two hundred",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "मेट्रो से चलते हैं, जल्दी होगा!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "normal",
+     "action": "point",
+     "sfx": "none",
+     "line": "कार्ड में पैसे हैं ना?"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "jump",
+     "sfx": "drum",
+     "line": "पूरे ₹200 होंगे!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "shock",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "कार्ड में सिर्फ़ ₹10 हैं!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "क्या?!"
+    },
+    {
+     "role": "punchline",
+     "who": "dost",
+     "expr": "grin",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "₹10 में पैदल ही चलेगा भाई!"
+    }
+   ]
+  },
+  {
+   "id": "papa_haircut",
+   "set": "living_room",
+   "banner": "₹100 ka haircut, papa ne ghar pe kaata 💀",
+   "caption": "Paise bache, baal gaye 💀",
+   "callback": "₹100",
+   "twist": "behan says the haircut looks like a map on his head",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "pop",
+     "line": "पापा, ₹100 का हेयरकट करवा दो!"
+    },
+    {
+     "role": "setup",
+     "who": "papa",
+     "expr": "smug",
+     "action": "idle",
+     "sfx": "none",
+     "line": "घर पर ही काट देता हूँ!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "पापा, मशीन उल्टी पकड़ी है!"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "jump",
+     "sfx": "scratch",
+     "line": "भैया, सिर पर नक्शा बन गया!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "मेरे बाल!"
+    },
+    {
+     "role": "punchline",
+     "who": "papa",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "boom",
+     "line": "₹100 बचे, टोपी पहन ले!"
+    }
+   ]
+  },
+  {
+   "id": "tiffin_paratha",
+   "set": "classroom",
+   "banner": "Tiffin me aloo paratha, dost kha gaya 💀",
+   "caption": "Tiffin mera, pet dost ka 💀",
+   "callback": "tiffin",
+   "twist": "dost claims he only ate half this time",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "book",
+     "sfx": "pop",
+     "line": "आज tiffin में आलू पराठा है!"
+    },
+    {
+     "role": "setup",
+     "who": "dost",
+     "expr": "love",
+     "action": "jump",
+     "sfx": "none",
+     "line": "भाई, एक बाइट दे ना!"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "none",
+     "line": "पिछली बार पूरा खा गया था!"
+    },
+    {
+     "role": "twist",
+     "who": "dost",
+     "expr": "smug",
+     "action": "dance",
+     "sfx": "scratch",
+     "line": "इस बार सिर्फ़ आधा खाया है!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "आधा?!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "cry",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "tiffin मेरा, पेट दोस्त का!"
+    }
+   ]
+  },
+  {
+   "id": "sale_shoes",
+   "set": "bedroom",
+   "banner": "Sale me ₹999 ki shoes, size galat aaya 💀",
+   "caption": "Sale ka joota, pair chhota 💀",
+   "callback": "₹999",
+   "twist": "size 6 arrived instead of the size 9 he ordered",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "hero",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "सेल में ₹999 के जूते मिल गए!"
+    },
+    {
+     "role": "setup",
+     "who": "behan",
+     "expr": "normal",
+     "action": "point",
+     "sfx": "none",
+     "line": "साइज़ चेक किया था?"
+    },
+    {
+     "role": "escalation",
+     "who": "hero",
+     "expr": "smug",
+     "action": "jump",
+     "sfx": "drum",
+     "line": "9 नंबर पक्का है मेरा!"
+    },
+    {
+     "role": "twist",
+     "who": "behan",
+     "expr": "grin",
+     "action": "phone",
+     "sfx": "scratch",
+     "line": "ये तो 6 नंबर आया है!"
+    },
+    {
+     "role": "reaction",
+     "who": "hero",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "6 नंबर?!"
+    },
+    {
+     "role": "punchline",
+     "who": "mummy",
+     "expr": "angry",
+     "action": "point",
+     "sfx": "boom",
+     "line": "₹999 गए, अब यही पहन!"
+    }
+   ]
+  },
+  {
+   "id": "papa_meeting",
+   "set": "living_room",
+   "banner": "Papa ki meeting me main ghus gaya 💀",
+   "caption": "Meeting me khana bhi ghus gaya 💀",
+   "callback": "meeting",
+   "twist": "the boss on camera asks for food too",
+   "beats": [
+    {
+     "role": "hook",
+     "who": "papa",
+     "expr": "normal",
+     "action": "phone",
+     "sfx": "pop",
+     "line": "मीटिंग चल रही है, चुप रहो!"
+    },
+    {
+     "role": "setup",
+     "who": "hero",
+     "expr": "grin",
+     "action": "dance",
+     "sfx": "none",
+     "line": "पापा, खाना तैयार है!"
+    },
+    {
+     "role": "escalation",
+     "who": "papa",
+     "expr": "shock",
+     "action": "shake",
+     "sfx": "none",
+     "line": "कैमरा ऑन है बेटा!"
+    },
+    {
+     "role": "twist",
+     "who": "mummy",
+     "expr": "grin",
+     "action": "point",
+     "sfx": "scratch",
+     "line": "बॉस ने भी खाना माँग लिया!"
+    },
+    {
+     "role": "reaction",
+     "who": "papa",
+     "expr": "cry",
+     "action": "shake",
+     "sfx": "pop",
+     "line": "क्या?!"
+    },
+    {
+     "role": "punchline",
+     "who": "hero",
+     "expr": "grin",
+     "action": "fall",
+     "sfx": "boom",
+     "line": "meeting में मैं भी शामिल हो गया!"
+    }
+   ]
+  }
+ ]
+}

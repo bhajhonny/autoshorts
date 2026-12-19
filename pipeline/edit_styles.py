@@ -13,13 +13,20 @@ Styles (based on references Bharat supplied):
                      emotional text, short emoji caption. Pool in
                      pipeline/bollywood_pool.json, logic in
                      pipeline/bollywood_romance.py.
-  hindi_meme_cartoon - @wag_guy-format flat 2D Hindi meme skit: top
-                     banner hook, recurring cartoon cast, original
-                     dialogue beats (edge-tts character voices), meme
-                     SFX punchline, 12-20s. Scenarios in
-                     pipeline/meme_scenarios.json, renderer in
-                     pipeline/meme_cartoon.py. Meme-sound equivalents
-                     via music pool or synthesised SFX (zero-claim).
+  hindi_meme_cartoon - flat 2D Hindi meme skit, original jokes only:
+                     0-2s Hinglish hook banner, setup, escalation,
+                     twist, reaction beat, callback punchline that
+                     loops into the hook; recurring cartoon cast,
+                     edge-tts character voices, meme SFX on twist +
+                     punchline, 12-20s. Scenarios in
+                     pipeline/meme_scenarios.json (quality-gated by
+                     meme_cartoon.validate_scenario), renderer in
+                     pipeline/meme_cartoon.py. MEME_LLM_SCENARIO=auto
+                     (default) tries one fresh Gemini scenario when
+                     GEMINI_API_KEY is present and falls back to the
+                     pool on any failure; =off disables. Meme-sound
+                     equivalents via music pool or synthesised SFX
+                     (zero-claim).
 
 Flow: this module only *renders* out.mp4 + script.json. Publishing stays
 with the existing pipeline: draft_and_notify.py uploads PRIVATE to YouTube
@@ -1652,7 +1659,7 @@ def villain_duration(narration_seconds=None, narration_text="",
 
 def _build_meme_cartoon(topic, out_path, script_path, workdir,
                         music_path=None, rng=None):
-    """wag_guy-format render: own 2D renderer, no clip downloads.
+    """Meme-cartoon render: own 2D renderer, no clip downloads.
 
     Background meme sound: EDIT_MUSIC=trending tries the validated
     music-pool download (Content ID / mute risk, Bharat's Publish tap is
