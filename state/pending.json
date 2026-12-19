@@ -178,5 +178,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797676436
+ },
+ "p9f1edc08d51402a8": {
+  "title": "Mic on, izzat off 💀",
+  "desc": "Mic on, izzat off 💀\n.\n.\n.\n#animation #hindimemes #connectwithcommunity #humor #cartoon\n\n#shorts #story #animation",
+  "tags": [
+   "animation",
+   "hindimemes",
+   "humor",
+   "cartoon",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-p9f1edc08d51402a8/out.mp4",
+  "tag": "pending-p9f1edc08d51402a8",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797684328
  }
 }
