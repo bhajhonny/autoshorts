@@ -51,6 +51,9 @@ STYLE_QUERIES = {
                          "dark street night", "businessman city"],
     "marvel_beatsync": ["action city", "hero silhouette",
                         "city explosion", "superhero city night"],
+    # Generic society footage only -- never show/cast names.
+    "taarak_mehta": ["apartment building india", "neighbors talking",
+                     "tea stall india", "residential street india"],
 }
 # Last-resort ladder shared by every style.
 GENERIC_QUERIES = ["city night", "people city", "city timelapse"]

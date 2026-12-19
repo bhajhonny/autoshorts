@@ -27,6 +27,15 @@ Styles (based on references Bharat supplied):
                      pool on any failure; =off disables. Meme-sound
                      equivalents via music pool or synthesised SFX
                      (zero-claim).
+  taarak_mehta     - original society-comedy edit (TMKOC-Shorts feel
+                     from Bharat's refs vRKx1DmdePw / U6N8k-femwM /
+                     u9KOQzPyM1I): dialogue-hook banner, character
+                     label chip, rotating meme captions, punchline
+                     card, ~24s. NO show clips/audio ever -- Pixabay
+                     stock only (forced, even CLIP_SOURCE=youtube)
+                     + original Hinglish lines. Scenarios in
+                     pipeline/taarak_pool.json, logic in
+                     pipeline/taarak_mehta.py.
 
 Flow: this module only *renders* out.mp4 + script.json. Publishing stays
 with the existing pipeline: draft_and_notify.py uploads PRIVATE to YouTube
@@ -87,12 +96,13 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bollywood_romance as BR
 import meme_cartoon as MC
+import taarak_mehta as TM
 import enums as E
 import stock_clips as SC
 
 W, H = 1080, 1920
 STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain",
-          "bollywood_romance", "hindi_meme_cartoon")
+          "bollywood_romance", "hindi_meme_cartoon", "taarak_mehta")
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -283,6 +293,12 @@ def pick_topic(style, topic_override="", rng=None):
             print("[bollywood] pool empty; falling back to marvel_beatsync")
             return pick_topic("marvel_beatsync", "", rng)
         return BR.topic_for(entry, rng)
+    if style == "taarak_mehta":
+        entry = TM.pick_entry(topic_override, rng)
+        if entry is None:  # pool broken: never crash, use another style
+            print("[taarak] pool empty; falling back to marvel_beatsync")
+            return pick_topic("marvel_beatsync", "", rng)
+        return TM.topic_for(entry, rng)
     if style == "hindi_meme_cartoon":
         scenario = MC.pick_scenario(topic_override, rng)
         if scenario is None:  # pool broken: never crash, use another style
@@ -1279,7 +1295,7 @@ def download_bollywood_clips(topic, outdir, max_montage=3, per_query=8):
 
 # ------------------------------------------------- Pixabay stock fallback
 STOCK_STYLES = ("bollywood_romance", "anime_ranking",
-                "positive_villain", "marvel_beatsync")
+                "positive_villain", "marvel_beatsync", "taarak_mehta")
 STOCK_QUERIES = SC.STYLE_QUERIES
 # Generic on-screen labels for stock anime ranks (#5 first): stock
 # animation must never be labelled with a character who is not in it.
@@ -1343,7 +1359,9 @@ def resolve_clips(style, youtube_fn, outdir, count=3, env=None,
 
 def apply_stock_note(topic, attributions):
     """Copy of topic whose description/caption disclose stock use."""
-    note = "Stock footage: Pixabay (YouTube clips unavailable)."
+    note = ("Stock footage: Pixabay (original edit, no show clips)."
+            if topic.get("style") == "taarak_mehta" else
+            "Stock footage: Pixabay (YouTube clips unavailable).")
     if attributions:
         note += " " + "; ".join(attributions)
     topic = dict(topic)
@@ -1464,6 +1482,28 @@ def _segment_filter(style, topic, seg_index, seg_start, seg_len, total,
             vf += "," + _drawtext(wrapped, size, "h-360",
                                   color="white@0.95", box=False)
         return vf + "," + wm
+    if style == "taarak_mehta":
+        # Full-frame warm society grade; hook banner top, character
+        # label chip, meme caption bottom (punchline = big yellow).
+        vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase:"
+              f"flags=lanczos,crop={W}:{H},"
+              f"eq=saturation=1.18:contrast=1.04,"
+              f"unsharp=5:5:0.5:5:5:0.0,fps=30,format=yuv420p")
+        hook, label, caption, is_punch = TM.overlay_for(
+            topic, seg_start, total)
+        if hook:
+            size, wrapped = fit_wrapped_text(hook, base=64, max_lines=3)
+            vf += "," + _drawtext(wrapped, size, "120", color="yellow")
+        if label:
+            size, wrapped = fit_wrapped_text(label, base=52, max_lines=1)
+            vf += "," + _drawtext(wrapped, size, "470", color="white")
+        if caption:
+            size, wrapped = fit_wrapped_text(
+                caption, base=84 if is_punch else 68, max_lines=3)
+            vf += "," + _drawtext(
+                wrapped, size, "h-430",
+                color="yellow" if is_punch else "white")
+        return vf + "," + wm
     if style == "anime_ranking":
         # Gentle grade only: saturation 1.45 blew out colours in the real
         # output. Lanczos scale + mild unsharp counters upscale softness.
@@ -1531,7 +1571,7 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
         style = "marvel_beatsync"
     seg_len = {"marvel_beatsync": 0.75, "anime_ranking": 2.0,
                "positive_villain": 4.0,
-               "bollywood_romance": 1.6}.get(style, 2.0)
+               "bollywood_romance": 1.6, "taarak_mehta": 1.2}.get(style, 2.0)
     dialogue_seconds = 0.0
     if style == "bollywood_romance":
         dialogue_seconds = BR.dialogue_window(
@@ -1551,7 +1591,8 @@ def compose(style, topic, clips, out_path, workdir, music_path=None,
         print(f"[compose] anime structure: hook + "
               f"{[f'#{len(blocks)-i} {c}' for i, (c, _) in enumerate(blocks)]}"
               f" ({len(plan)} segments)")
-    elif beat_grid and style in ("marvel_beatsync", "bollywood_romance"):
+    elif beat_grid and style in ("marvel_beatsync", "bollywood_romance",
+                                  "taarak_mehta"):
         plan = [(a, b, None)
                 for a, b in beat_segment_plan(total, beat_grid, seg_len)]
         topic = dict(topic, _beat_grid=beat_grid,
@@ -1809,7 +1850,20 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
     rank_blocks = None
     dialogue_clip = None
     stock_used, stock_attributions = False, []
-    if style == "bollywood_romance" and not source_clips and not synthetic:
+    if style == "taarak_mehta" and not source_clips and not synthetic:
+        # Copyright-safe by construction: stock ONLY, never a YouTube
+        # show-clip download, whatever CLIP_SOURCE says. youtube_fn
+        # raises if ever reached (it is not, mode is forced stock).
+        def _no_youtube():
+            raise RuntimeError("taarak_mehta never downloads show clips")
+        result, stock_used, stock_attributions = resolve_clips(
+            style, _no_youtube, workdir / "clips", count=4,
+            env={**os.environ, "CLIP_SOURCE": "stock"},
+            stock_fn=lambda s, outdir, count: SC.fetch_stock_clips_detailed(
+                s, outdir, count=count,
+                queries=topic.get("stock_queries")))
+        clips = result
+    elif style == "bollywood_romance" and not source_clips and not synthetic:
         result, stock_used, stock_attributions = resolve_clips(
             style, lambda: download_bollywood_clips(topic, workdir / "clips"),
             workdir / "clips", count=3)
