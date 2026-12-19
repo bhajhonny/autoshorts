@@ -128,5 +128,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797637838
+ },
+ "pf3f0c9f91043affd": {
+  "title": "Result chhota, sazaa badi 💀",
+  "desc": "Result chhota, sazaa badi 💀\n.\n.\n.\n#animation #hindimemes #connectwithcommunity #humor #cartoon\n\n#shorts #story #animation",
+  "tags": [
+   "animation",
+   "hindimemes",
+   "humor",
+   "cartoon",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-pf3f0c9f91043affd/out.mp4",
+  "tag": "pending-pf3f0c9f91043affd",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797639258
  }
 }
