@@ -153,5 +153,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1797639258
+ },
+ "pedeaa8919f987c07": {
+  "title": "Zara Hatke Zara Bachke | Kapil and Somya edit",
+  "desc": "zara hatke, zara bachke 😭🤌🏻\n#zarahatkezarabachke #vickykaushal #saraalikhan #bollywood\nClips: official trailers/scenes/songs, short segments for fan-edit commentary.\nStock footage: Pixabay (YouTube clips unavailable). Pixabay stock by xBriantcx (https://pixabay.com/videos/id-231762/); Pixabay stock by Yasir1120 (https://pixabay.com/videos/id-233399/); Pixabay stock by xBriantcx (https://pixabay.com/videos/id-245932/)\n\n#shorts #story #animation",
+  "tags": [
+   "zarahatkezarabachke",
+   "vickykaushal",
+   "saraalikhan",
+   "bollywood",
+   "edit"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-pedeaa8919f987c07/out.mp4",
+  "tag": "pending-pedeaa8919f987c07",
+  "youtube_id": null,
+  "youtube_pending_retry": true,
+  "upload_error": "YouTube daily upload limit reached (uploadLimitExceeded)",
+  "retry": {
+   "attempts": 1,
+   "last_error": "YouTube daily upload limit reached (uploadLimitExceeded)"
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1797676436
  }
 }
