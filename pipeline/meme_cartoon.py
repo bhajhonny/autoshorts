@@ -1,24 +1,36 @@
-"""hindi_meme_cartoon: @wag_guy-format flat 2D Hindi meme skits.
+"""hindi_meme_cartoon: flat 2D Hindi meme skits, original jokes only.
 
-Format replicated (see ~/workspace/wag-guy-analysis/ANALYSIS.md): one
-relatable Indian household/school scenario, top banner hook text in
-Roman Hinglish, 3-5 short dialogue beats acted by a recurring flat
-cartoon cast (yellow-shirt hero, mummy, papa, dost, behan, teacher),
-exaggerated expressions, meme SFX on the punchline, 12-20s vertical,
-short Hinglish caption + skull emoji.
+Comedy structure (enforced by validate_scenario for the shipped pool
+and for LLM-generated scenarios): 0-2s shocking/relatable Hinglish
+hook banner, setup, escalation (a lie that backfires), an unexpected
+twist, a short reaction beat, then a visual punchline that callbacks
+a token from the banner so the ending loops back into the hook.
+5-6 fast beats, specific Indian details (amounts, apps, exams, food),
+short punchy Devanagari dialogue, no generic moral endings, 12-20s
+vertical, acted by a recurring flat cartoon cast (yellow-shirt hero,
+mummy, papa, dost, behan, teacher) with exaggerated expressions and
+meme SFX on the twist and punchline.
 
-Originality: scenarios/lines in meme_scenarios.json are original jokes;
-characters are original flat designs drawn with PIL. No wag_guy videos,
-artwork, watermark or ripped meme audio are used. Dialogue is voiced by
-edge-tts Hindi character voices (the borrowed film-dialogue audio of the
-reference cannot be reproduced legally/automatically); meme-sound
+Originality: scenarios/lines in meme_scenarios.json are original
+jokes; characters are original flat designs drawn with PIL. No other
+creator's dialogue, artwork, watermark or ripped meme audio is used.
+Dialogue is voiced by edge-tts Hindi character voices; meme-sound
 equivalents come from the music pool (validated download, Content ID /
 mute risk) or the synthesised SFX + funny loop here (zero-claim).
+
+Fresh scenarios: when MEME_LLM_SCENARIO allows it (default "auto":
+try when a GEMINI_API_KEY is present, "off" disables, "on" forces the
+attempt) pick_scenario asks Gemini for one new scenario, validates it
+strictly against the same comedy structure, and falls back to the
+shipped pool on any failure -- a missing key or bad LLM output can
+never break the render. Nothing publishes without Bharat's Telegram
+Publish tap, so a weak generated joke still stops at the draft.
 """
 import json
 import math
 import os
 import random
+import re
 import struct
 import subprocess
 import sys
@@ -36,6 +48,25 @@ ACTIONS = {"idle", "point", "shake", "jump", "fall", "dance", "run",
            "phone", "book"}
 SFX = {"none", "boom", "scratch", "trombone", "pop", "bell", "slap",
        "drum"}
+ROLES = ("hook", "setup", "escalation", "twist", "reaction",
+         "punchline")
+# A scenario must anchor the joke in a specific Indian detail: an
+# amount/number, or one of these concrete nouns (apps, exams, food...).
+SPECIFIC_WORDS = {
+    "upi", "otp", "wifi", "tatkal", "metro", "momos", "maggi",
+    "paratha", "tiffin", "gym", "recharge", "attendance", "signature",
+    "exam", "result", "homework", "charger", "cricket", "alarm",
+    "meeting", "sale", "birthday", "treat", "haircut", "data",
+    "class", "school", "bus", "train", "bank", "phone", "bill",
+    "election", "vote", "chit", "shoes", "group", "online",
+    "sant", "टिफिन", "पराठ", "मोमोज़", "मैगी", "व्रत",
+}
+# Generic moral endings are the boring failure mode Bharat flagged.
+MORAL_PHRASES = ("सीख", "मेहनत करो", "हमेशा सच", "सच बोलना चाहिए",
+                 "lesson", "moral", "seekh", "mehnat karo")
+MAX_LINE_CHARS = 55
+MAX_LINE_WORDS = 9
+MAX_REACTION_CHARS = 30
 # name -> (shirt, skin, hair style, voice, pitch, rate)
 CAST = {
     "hero":    ((255, 200, 40), (246, 198, 150), "spiky",
@@ -62,8 +93,139 @@ def _pick(value, allowed, default):
     return v if v in allowed else default
 
 
+def _normalize_beat(b):
+    return {
+        "role": _pick(b.get("role"), set(ROLES), ""),
+        "who": _pick(b.get("who"), set(CAST), "hero"),
+        "line": str(b["line"]).strip(),
+        "expr": _pick(b.get("expr"), EXPRS, "normal"),
+        "action": _pick(b.get("action"), ACTIONS, "idle"),
+        "sfx": _pick(b.get("sfx"), SFX, "none"),
+    }
+
+
+def _normalize_scenario(s, fallback_id="scenario"):
+    beats = [_normalize_beat(b) for b in s.get("beats", [])
+             if isinstance(b, dict) and str(b.get("line") or "").strip()]
+    return {
+        "id": str(s.get("id") or fallback_id).strip(),
+        "set": _pick(s.get("set"), SETS, "living_room"),
+        "banner": str(s.get("banner") or "").strip(),
+        "caption": str(s.get("caption") or s.get("banner") or "").strip(),
+        "callback": str(s.get("callback") or "").strip(),
+        "twist": str(s.get("twist") or "").strip(),
+        "beats": beats[:6],
+    }
+
+
+def _has_structure_fields(raw):
+    """True when a scenario declares the new comedy structure.
+
+    Legacy pool entries (no roles/callback/twist) keep loading for
+    backward compatibility; anything declaring structure -- the whole
+    shipped pool and every LLM scenario -- must pass the strict
+    quality gate in validate_scenario or it is dropped.
+    """
+    if not isinstance(raw, dict):
+        return False
+    if raw.get("callback") or raw.get("twist"):
+        return True
+    return any(isinstance(b, dict) and b.get("role")
+               for b in raw.get("beats", []))
+
+
+def validate_scenario(scenario):
+    """Quality gate. Returns a list of problems ([] means it passes).
+
+    Rejects scenarios without the hook -> setup/escalation -> twist ->
+    reaction -> punchline structure, without a banner callback in the
+    punchline, without a specific Indian detail, or with dialogue too
+    long to land at meme pacing. Pure and total: never raises.
+    """
+    problems = []
+    try:
+        s = scenario if isinstance(scenario, dict) else {}
+        banner = str(s.get("banner") or "").strip()
+        beats = [b for b in s.get("beats", []) if isinstance(b, dict)]
+        roles = [str(b.get("role") or "") for b in beats]
+        if not banner:
+            problems.append("missing hook banner")
+        elif len(banner) > 56 or len(banner.split()) > 10:
+            problems.append("hook banner too long to read in 2s")
+        elif not re.search(r"[A-Za-z]", banner):
+            problems.append("hook banner must be Hinglish (Roman)")
+        if not 4 <= len(beats) <= 6:
+            problems.append(f"needs 4-6 beats, has {len(beats)}")
+        if roles[:1] != ["hook"]:
+            problems.append("first beat must be the hook")
+        if roles[-1:] != ["punchline"]:
+            problems.append("last beat must be the punchline")
+        if "twist" not in roles[1:-1]:
+            problems.append("missing twist beat before the punchline")
+        if len(beats) >= 5 and roles[-2:-1] != ["reaction"]:
+            problems.append("reaction beat must sit before the punchline")
+        if not any(r in ("setup", "escalation") for r in roles[1:-1]):
+            problems.append("missing setup/escalation beat")
+        order = [ROLES.index(r) for r in roles if r in ROLES]
+        if len(order) != len(roles) or order != sorted(order):
+            problems.append("beat roles out of comedy order")
+        twist = str(s.get("twist") or "").strip()
+        if len(twist.split()) < 3:
+            problems.append("missing twist description")
+        callback = str(s.get("callback") or "").strip()
+        punch = str(beats[-1].get("line") or "") if beats else ""
+        if not callback:
+            problems.append("missing callback token")
+        elif callback.lower() not in banner.lower():
+            problems.append("callback token not in hook banner")
+        elif callback.lower() not in punch.lower():
+            problems.append("punchline does not callback the hook")
+        text = (banner + " " + " ".join(
+            str(b.get("line") or "") for b in beats)).lower()
+        if not (re.search(r"[0-9₹]", text)
+                or any(w in text for w in SPECIFIC_WORDS)):
+            problems.append("no specific Indian detail "
+                            "(amount/app/exam/food)")
+        if any(p in punch.lower() for p in MORAL_PHRASES):
+            problems.append("generic moral ending")
+        speakers = set()
+        for i, b in enumerate(beats):
+            line = str(b.get("line") or "").strip()
+            speakers.add(str(b.get("who") or ""))
+            if not any("\u0900" <= c <= "\u097f" for c in line):
+                problems.append(f"beat {i} dialogue not Devanagari")
+            if len(line) > MAX_LINE_CHARS or \
+                    len(line.split()) > MAX_LINE_WORDS:
+                problems.append(f"beat {i} dialogue too long")
+            if b.get("role") == "reaction" and \
+                    len(line) > MAX_REACTION_CHARS:
+                problems.append("reaction beat dialogue too long")
+            if b.get("role") == "twist" and b.get("sfx") in ("", "none"):
+                problems.append("twist beat needs an SFX sting")
+            if b.get("role") == "punchline" and b.get("sfx") not in (
+                    "boom", "trombone", "slap"):
+                problems.append("punchline needs a boom/trombone/slap SFX")
+        if len(speakers) < 2:
+            problems.append("needs at least two speakers")
+        if len({b.get("expr") for b in beats}) < 3:
+            problems.append("expressions too flat (need 3+)")
+        if len({b.get("action") for b in beats}) < 3:
+            problems.append("actions too flat (need 3+)")
+        est = estimate_total_seconds(s)
+        if beats and not 11.0 <= est <= 20.5:
+            problems.append(f"estimated {est}s, outside 12-20s pacing")
+    except Exception as e:  # validator must never break a render
+        problems.append(f"validator error: {e}")
+    return problems
+
+
 def load_pool(path=None):
-    """Validated scenarios; bad entries dropped, never raises."""
+    """Validated scenarios; bad entries dropped, never raises.
+
+    Entries declaring the comedy structure must pass validate_scenario;
+    legacy entries without structure fields still load (roles inferred
+    by position) so old pool files keep rendering.
+    """
     try:
         data = json.loads(Path(path or POOL_PATH).read_text("utf-8"))
         raw = data.get("scenarios", []) if isinstance(data, dict) else []
@@ -73,40 +235,184 @@ def load_pool(path=None):
     for s in raw:
         if not isinstance(s, dict) or not s.get("banner"):
             continue
-        beats = []
-        for b in s.get("beats", []):
-            if not isinstance(b, dict) or not b.get("line"):
-                continue
-            beats.append({
-                "who": _pick(b.get("who"), set(CAST), "hero"),
-                "line": str(b["line"]).strip(),
-                "expr": _pick(b.get("expr"), EXPRS, "normal"),
-                "action": _pick(b.get("action"), ACTIONS, "idle"),
-                "sfx": _pick(b.get("sfx"), SFX, "none"),
-            })
-        if len(beats) < 2:
+        structured = _has_structure_fields(s)
+        scenario = _normalize_scenario(s, f"scenario{len(out)}")
+        if len(scenario["beats"]) < 2:
             continue
-        out.append({
-            "id": str(s.get("id") or f"scenario{len(out)}"),
-            "set": _pick(s.get("set"), SETS, "living_room"),
-            "banner": str(s["banner"]).strip(),
-            "caption": str(s.get("caption") or s["banner"]).strip(),
-            "beats": beats[:5],
-        })
+        if structured:
+            problems = validate_scenario(scenario)
+            if problems:
+                print(f"[meme] dropping scenario {scenario['id']}: "
+                      + "; ".join(problems))
+                continue
+        else:  # legacy: infer roles so pacing/SFX still work
+            n = len(scenario["beats"])
+            for i, b in enumerate(scenario["beats"]):
+                b["role"] = ("hook" if i == 0 else
+                             "punchline" if i == n - 1 else "setup")
+        out.append(scenario)
     return out
 
 
-def pick_scenario(topic_override="", rng=None, pool=None):
+# ------------------------------------------------------- LLM fresh jokes
+def _llm_enabled(env=None):
+    """MEME_LLM_SCENARIO: auto (default) | on | off.
+
+    auto/on both only *attempt* generation when a GEMINI_API_KEY is
+    present; any failure falls back to the shipped pool.
+    """
+    env = os.environ if env is None else env
+    flag = str(env.get("MEME_LLM_SCENARIO", "auto")).strip().lower()
+    if flag in ("off", "0", "false", "no"):
+        return False
+    return bool(_gemini_keys(env))
+
+
+def _gemini_keys(env=None):
+    env = os.environ if env is None else env
+    return [v for v in (str(env.get(k) or "").strip() for k in
+            ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"))
+            if v]
+
+
+def _llm_prompt(topic_override, pool):
+    avoid = "; ".join(s["banner"] for s in pool[:30])
+    topic = (topic_override or "").strip()
+    return (
+        "Write ONE brand-new, original Hindi meme-cartoon skit. Invent "
+        "the joke yourself; do not copy any creator's dialogue, "
+        "characters or captions.\n"
+        "Comedy structure is mandatory: a shocking/relatable Hinglish "
+        "hook banner readable in 2 seconds, setup, escalation where a "
+        "lie backfires, an unexpected twist, a very short reaction, "
+        "and a visual punchline that repeats a callback token from "
+        "the banner so the ending loops into the hook. No moral "
+        "ending.\n"
+        "Use a specific Indian detail: an exact amount (like ₹500), "
+        "an app (UPI, OTP, WiFi), an exam, or a food. Dialogue is "
+        "short punchy Hindi in Devanagari script, max 9 words and 55 "
+        "characters per line; the reaction line max 30 characters. "
+        "The callback token must appear verbatim in BOTH the banner "
+        "and the punchline line.\n"
+        f"Cast (who): {sorted(CAST)}. Sets: {sorted(SETS)}. "
+        f"Expressions: {sorted(EXPRS)}. Actions: {sorted(ACTIONS)}. "
+        f"SFX: {sorted(SFX)}. Twist beat sfx must not be 'none'; "
+        "punchline sfx must be boom, trombone or slap. Use 5 or 6 "
+        "beats with roles exactly in this order: hook, setup, "
+        "escalation, twist, reaction, punchline (setup may be "
+        "skipped for 5 beats). At least two speakers, three different "
+        "expressions and three different actions.\n"
+        + (f"Topic hint: {topic}\n" if topic else "")
+        + f"Do not repeat these existing banners: {avoid}\n"
+        "Reply with ONLY a JSON object, no markdown, shaped exactly: "
+        '{"id":"snake_case_id","set":"bedroom","banner":"Hinglish '
+        'hook","caption":"short Hinglish caption","callback":"token",'
+        '"twist":"what unexpectedly happens, 3+ words","beats":'
+        '[{"role":"hook","who":"mummy","expr":"angry",'
+        '"action":"point","sfx":"pop","line":"देवनागरी लाइन"}]}'
+    )
+
+
+def _parse_llm_scenario(text, pool):
+    """Strict schema + quality gate for LLM output. None if invalid."""
+    if not text:
+        return None
+    cleaned = re.sub(r"^```(?:json)?|```$", "", str(text).strip(),
+                     flags=re.M).strip()
+    try:
+        raw = json.loads(cleaned)
+    except Exception:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    # Strict enums: an invented cast/set/expr/action/sfx/role rejects
+    # the whole scenario instead of silently falling back.
+    if raw.get("set") not in SETS:
+        return None
+    for b in raw.get("beats", []):
+        if not isinstance(b, dict):
+            return None
+        if (b.get("who") not in CAST or b.get("expr") not in EXPRS
+                or b.get("action") not in ACTIONS
+                or b.get("sfx") not in SFX
+                or b.get("role") not in ROLES):
+            return None
+    scenario = _normalize_scenario(raw, "llm_scenario")
+    scenario["id"] = re.sub(r"[^a-z0-9_]+", "_",
+                            scenario["id"].lower()).strip("_") \
+        or "llm_scenario"
+    if scenario["id"] in {s["id"] for s in pool}:
+        scenario["id"] += "_fresh"
+    problems = validate_scenario(scenario)
+    if problems:
+        print("[meme] LLM scenario rejected: " + "; ".join(problems))
+        return None
+    return scenario
+
+
+def llm_scenario(topic_override="", pool=None, env=None, opener=None):
+    """One fresh Gemini scenario, or None. Never raises.
+
+    One attempt per key (max two keys), short timeout, strict
+    validation; the caller falls back to the shipped pool on None.
+    `opener` is injectable for tests (url, body_dict, timeout) ->
+    parsed JSON response dict.
+    """
+    env = os.environ if env is None else env
+    if not _llm_enabled(env):
+        return None
+    pool = load_pool() if pool is None else pool
+    model = str(env.get("MEME_LLM_MODEL")
+                or "gemini-flash-latest").strip()
+    try:
+        timeout = min(60.0, max(5.0, float(
+            env.get("MEME_LLM_TIMEOUT", "25"))))
+    except Exception:
+        timeout = 25.0
+    body = {"contents": [{"parts": [{"text": _llm_prompt(
+        topic_override, pool)}]}],
+        "generationConfig": {"responseMimeType": "application/json",
+                             "temperature": 1.0}}
+    for key in _gemini_keys(env)[:2]:
+        url = ("https://generativelanguage.googleapis.com/v1beta/"
+               f"models/{model}:generateContent?key={key}")
+        try:
+            if opener is not None:
+                data = opener(url, body, timeout)
+            else:
+                import urllib.request
+                req = urllib.request.Request(
+                    url, json.dumps(body).encode(),
+                    {"Content-Type": "application/json",
+                     "User-Agent": "Mozilla/5.0 autoshorts"})
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    data = json.loads(r.read())
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            print(f"[meme] LLM scenario failed ({type(e).__name__}); "
+                  "using pool")
+            continue
+        scenario = _parse_llm_scenario(text, pool)
+        if scenario is not None:
+            print(f"[meme] LLM fresh scenario: {scenario['id']}")
+            return scenario
+    return None
+
+
+def pick_scenario(topic_override="", rng=None, pool=None, env=None):
     pool = load_pool() if pool is None else pool
     if not pool:
         return None
     rng = rng or random.Random()
     t = (topic_override or "").strip().lower()
-    if t:
+    if t:  # an explicit topic that matches the pool wins, no LLM call
         for s in pool:
             hay = f"{s['id']} {s['banner']} {s['caption']}".lower()
             if t in hay or any(w in hay for w in t.split() if len(w) > 3):
                 return s
+    fresh = llm_scenario(topic_override, pool, env=env)
+    if fresh is not None:
+        return fresh
     return rng.choice(pool)
 
 
@@ -127,8 +433,28 @@ def topic_for(scenario):
     }
 
 
-def estimate_beat_seconds(line):
-    return round(min(4.2, max(1.7, len(line) / 13.0)), 2)
+def estimate_beat_seconds(line, role=""):
+    """Faster meme pacing: short lines, reaction beat is a snap."""
+    if role == "reaction":
+        return round(min(1.05, max(0.75, len(line) / 16.0)), 2)
+    return round(min(3.2, max(1.65, len(line) / 13.2)), 2)
+
+
+HOOK_HOLD = 0.35      # banner hook reads before the first line lands
+BEAT_GAP = 0.12       # fast cuts between beats
+REACTION_GAP = 0.06   # reaction snaps straight into the punchline
+PUNCHLINE_HOLD = 1.6  # visual punchline freeze; loops into the hook
+
+
+def estimate_total_seconds(scenario):
+    beats = scenario.get("beats", []) if isinstance(scenario, dict) \
+        else []
+    total = HOOK_HOLD + PUNCHLINE_HOLD
+    for b in beats:
+        total += estimate_beat_seconds(str(b.get("line") or ""),
+                                       str(b.get("role") or ""))
+        total += REACTION_GAP if b.get("role") == "reaction" else BEAT_GAP
+    return round(total, 2)
 
 
 # ------------------------------------------------------------------ audio
@@ -229,7 +555,7 @@ def build_audio(scenario, workdir, music_path=None):
     workdir.mkdir(parents=True, exist_ok=True)
     rate = 22050
     tracks, beat_seconds = [], []
-    cursor = 0.35  # banner hook beat before first line
+    cursor = HOOK_HOLD  # banner hook reads, then the first line lands
     for i, beat in enumerate(scenario["beats"]):
         wav = workdir / f"line{i}.wav"
         secs = 0.0
@@ -240,16 +566,28 @@ def build_audio(scenario, workdir, music_path=None):
         except Exception as e:
             print(f"[meme] TTS failed beat {i} ({e}); silent beat")
         if secs < 0.4:  # TTS unavailable/stub: keep timing, stay silent
-            secs = estimate_beat_seconds(beat["line"])
+            secs = estimate_beat_seconds(beat["line"],
+                                         beat.get("role", ""))
             _write_wav(wav, [0.0] * int(secs * rate), rate)
-        secs = min(4.6, max(1.6, secs))
+        cap = 3.4 if beat.get("role") == "punchline" else 3.1
+        floor = 0.8 if beat.get("role") == "reaction" else 1.35
+        secs = min(cap, max(floor, secs))
         tracks.append((cursor, wav, 1.0))
-        if beat["sfx"] != "none":
-            sfx = synth_sfx(beat["sfx"], workdir / f"sfx{i}.wav", rate)
-            tracks.append((cursor + max(0.1, secs - 0.55), sfx, 0.9))
-        beat_seconds.append(round(secs + 0.3, 2))
-        cursor += secs + 0.3
-    total = cursor + 0.5
+        sfx_kind = beat["sfx"]
+        if beat.get("role") == "twist" and sfx_kind == "none":
+            sfx_kind = "scratch"  # twist always gets a sting
+        if sfx_kind != "none":
+            sfx = synth_sfx(sfx_kind, workdir / f"sfx{i}.wav", rate)
+            # Twist/punchline SFX hits on the cut, not after the line.
+            at = cursor + (0.05 if beat.get("role") in
+                           ("twist", "punchline")
+                           else max(0.1, secs - 0.55))
+            tracks.append((at, sfx, 0.9))
+        gap = (REACTION_GAP if beat.get("role") == "reaction"
+               else BEAT_GAP)
+        beat_seconds.append(round(secs + gap, 2))
+        cursor += secs + gap
+    total = cursor + PUNCHLINE_HOLD
     bg = None
     if music_path and Path(music_path).exists():
         try:
@@ -288,6 +626,38 @@ def _font(size, deva=False):
     return ImageFont.load_default()
 
 
+def _script_runs(text):
+    """Split text into (is_devanagari, run) pieces.
+
+    Callback tokens (OTP, WiFi, ₹500, 74%) sit inside Devanagari
+    dialogue; the Devanagari font has no Latin glyphs and would draw
+    tofu boxes, so mixed lines are measured/drawn run by run.
+    """
+    runs = []
+    for ch in text:
+        deva = "\u0900" <= ch <= "\u097f"
+        if runs and runs[-1][0] == deva:
+            runs[-1][1] += ch
+        else:
+            runs.append([deva, ch])
+    return [(d, r) for d, r in runs]
+
+
+def _text_width(draw, text, size, deva=False):
+    if not deva:
+        return draw.textlength(text, font=_font(size))
+    return sum(draw.textlength(run, font=_font(size, is_deva))
+               for is_deva, run in _script_runs(text))
+
+
+def _draw_mixed_centered(draw, cx, y, text, size, fill):
+    x = cx - _text_width(draw, text, size, deva=True) / 2
+    for is_deva, run in _script_runs(text):
+        font = _font(size, is_deva)
+        draw.text((x, y), run, font=font, fill=fill)
+        x += draw.textlength(run, font=font)
+
+
 def wrap_fit(draw, text, max_w, start=54, min_size=30, deva=False):
     """Wrap + shrink until every line fits max_w. Returns (font, lines)."""
     size = start
@@ -296,14 +666,15 @@ def wrap_fit(draw, text, max_w, start=54, min_size=30, deva=False):
         lines, cur = [], ""
         for word in text.split():
             trial = f"{cur} {word}".strip()
-            if draw.textlength(trial, font=font) <= max_w or not cur:
+            if _text_width(draw, trial, size, deva) <= max_w or not cur:
                 cur = trial
             else:
                 lines.append(cur)
                 cur = word
         if cur:
             lines.append(cur)
-        if all(draw.textlength(ln, font=font) <= max_w for ln in lines):
+        if all(_text_width(draw, ln, size, deva) <= max_w
+               for ln in lines):
             return font, lines
         size -= 4
     return _font(min_size, deva), lines
@@ -519,16 +890,23 @@ def render_frame(scenario, beat_idx, t_in_beat, t_total):
     if beat["who"] not in cast:
         cast[-1] = beat["who"]
     slots = {1: [360], 2: [215, 505], 3: [150, 360, 570]}[len(cast)]
-    punch = beat_idx == len(beats) - 1
+    role = beat.get("role") or (
+        "punchline" if beat_idx == len(beats) - 1 else "")
+    punch = role == "punchline"
+    # Reaction beat pushes in on the reactor; punchline speaker is
+    # biggest so the visual gag reads before the loop restarts.
+    speaker_scale = {"hook": 1.1, "reaction": 1.22,
+                     "punchline": 1.16}.get(role, 1.06)
     for who, cx in zip(cast, slots):
         speaking = who == beat["who"]
         expr = beat["expr"] if speaking else (
-            "shock" if punch else "normal")
+            "shock" if role in ("twist", "reaction", "punchline")
+            else "normal")
         action = beat["action"] if speaking else "idle"
-        scale = 1.06 if speaking else 0.94
+        scale = speaker_scale if speaking else 0.94
         _draw_character(d, who, cx, 1085, scale, expr, action,
                         t_total + cx / 100.0, speaking)
-    # top banner hook (wag_guy signature)
+    # top banner hook: the 0-2s Hinglish hook, kept up for the loop
     banner = "".join(c for c in scenario["banner"]
                      if ord(c) < 0x2500).strip()  # DejaVu has no emoji
     font, lines = wrap_fit(d, banner, W - 110, start=52)
@@ -548,8 +926,8 @@ def render_frame(scenario, beat_idx, t_in_beat, t_total):
                         fill=(25, 22, 30))
     y = H - 64 - sh + 14
     for ln in slines:
-        tw = d.textlength(ln, font=sfont)
-        d.text(((W - tw) / 2, y), ln, font=sfont, fill=(255, 255, 255))
+        _draw_mixed_centered(d, W / 2, y, ln, sfont.size,
+                             (255, 255, 255))
         y += int(sfont.size * 1.3)
     wm = os.environ.get("EDIT_WATERMARK", WATERMARK)
     wf = _font(30)
@@ -564,7 +942,7 @@ def render(scenario, out_path, workdir, music_path=None):
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     audio, beat_seconds, total = build_audio(scenario, workdir, music_path)
-    starts, acc = [], 0.35
+    starts, acc = [], HOOK_HOLD
     for secs in beat_seconds:
         starts.append(acc)
         acc += secs
