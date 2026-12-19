@@ -100,6 +100,8 @@ jobs:
           YTDLP_POT_BASE_URL: http://127.0.0.1:4416
           EDIT_MUSIC: ${{ github.event_name == 'workflow_dispatch' && inputs.music || 'trending' }}
           EDIT_MUSIC_TRACK: ${{ github.event_name == 'workflow_dispatch' && inputs.music_track || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
         run: python pipeline/make_edit.py --style "$EDIT_STYLE" --topic "$EDIT_TOPIC" --out out.mp4 --script script.json
       - name: Upload video artifact (recovery copy)
         if: always()
