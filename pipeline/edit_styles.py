@@ -36,6 +36,13 @@ Styles (based on references Bharat supplied):
                      + original Hinglish lines. Scenarios in
                      pipeline/taarak_pool.json, logic in
                      pipeline/taarak_mehta.py.
+  anime_fight_vs   - free original sorcerer-vs-ninja anime fight
+                     (paid Kling/Melius reel feel, no copied
+                     characters/assets): code-drawn rivals, powers
+                     VFX, 140 BPM beat-locked impacts, synth
+                     music/SFX, ~45s, "WHO WINS?" hook. Optional
+                     Pixabay stock arena plates; logic in
+                     pipeline/anime_fight.py.
 
 Flow: this module only *renders* out.mp4 + script.json. Publishing stays
 with the existing pipeline: draft_and_notify.py uploads PRIVATE to YouTube
@@ -97,12 +104,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bollywood_romance as BR
 import meme_cartoon as MC
 import taarak_mehta as TM
+import anime_fight as AF
 import enums as E
 import stock_clips as SC
 
 W, H = 1080, 1920
 STYLES = ("marvel_beatsync", "anime_ranking", "positive_villain",
-          "bollywood_romance", "hindi_meme_cartoon", "taarak_mehta")
+          "bollywood_romance", "hindi_meme_cartoon", "taarak_mehta",
+          "anime_fight_vs")
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -299,6 +308,8 @@ def pick_topic(style, topic_override="", rng=None):
             print("[taarak] pool empty; falling back to marvel_beatsync")
             return pick_topic("marvel_beatsync", "", rng)
         return TM.topic_for(entry, rng)
+    if style == "anime_fight_vs":
+        return AF.topic_for(topic_override, rng)
     if style == "hindi_meme_cartoon":
         scenario = MC.pick_scenario(topic_override, rng)
         if scenario is None:  # pool broken: never crash, use another style
@@ -1295,7 +1306,8 @@ def download_bollywood_clips(topic, outdir, max_montage=3, per_query=8):
 
 # ------------------------------------------------- Pixabay stock fallback
 STOCK_STYLES = ("bollywood_romance", "anime_ranking",
-                "positive_villain", "marvel_beatsync", "taarak_mehta")
+                "positive_villain", "marvel_beatsync", "taarak_mehta",
+                "anime_fight_vs")
 STOCK_QUERIES = SC.STYLE_QUERIES
 # Generic on-screen labels for stock anime ranks (#5 first): stock
 # animation must never be labelled with a character who is not in it.
@@ -1836,6 +1848,52 @@ def _build_meme_cartoon(topic, out_path, script_path, workdir,
     return script
 
 
+def _build_anime_fight(topic, out_path, script_path, workdir,
+                       source_clips=None, synthetic=False, duration=None):
+    """Original fight render; Pixabay plates optional, synth audio.
+
+    Never downloads anime/show clips. Stock plates (when the
+    PIXABAY_API_KEY secret is present) blend into the arena and are
+    disclosed; without them the procedural arena renders alone.
+    """
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    clips, attributions = [], []
+    if source_clips:
+        clips = [Path(c) for c in source_clips]
+    elif not synthetic:
+        try:
+            clips, attributions = SC.fetch_stock_clips_detailed(
+                "anime_fight_vs", workdir / "clips", count=3,
+                queries=topic.get("stock_queries"))
+        except Exception as e:  # plates are optional, never fatal
+            print(f"[anime_fight] stock plates unavailable ({e}); "
+                  "procedural arena only")
+            clips, attributions = [], []
+    stock_used = bool(clips and attributions)
+    if stock_used:
+        topic = apply_stock_note(topic, attributions)
+        print(f"[stock] anime_fight_vs arena plates: Pixabay "
+              f"({len(clips)} clip(s)); caption discloses it")
+    total = float(duration or topic.get("duration") or AF.DURATION)
+    AF.render(topic, out_path, workdir / "fight",
+              stock_clips=clips, duration=total)
+    script = {"title": topic["title"], "description": topic["description"],
+              "caption": topic.get("caption", ""), "tags": topic["tags"],
+              "style": "anime_fight_vs", "ranks": [],
+              "music": "synth (original beat + SFX)",
+              "clip_source": ("stock (Pixabay) arena plates"
+                              if stock_used else
+                              "original code-drawn animation"),
+              "stock_attributions": attributions}
+    Path(script_path).write_text(
+        json.dumps(script, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"[done] anime_fight_vs: {out_path} "
+          f"({Path(out_path).stat().st_size} bytes) "
+          f"title={topic['title']!r}")
+    return script
+
+
 def build(style, topic_override="", out_path="out.mp4", script_path="script.json",
           workdir="edit_work", source_clips=None, synthetic=False,
           music_path=None, duration=None, seed=None):
@@ -1847,6 +1905,10 @@ def build(style, topic_override="", out_path="out.mp4", script_path="script.json
     if style == "hindi_meme_cartoon":
         return _build_meme_cartoon(topic, out_path, script_path, workdir,
                                    music_path, rng)
+    if style == "anime_fight_vs":
+        return _build_anime_fight(topic, out_path, script_path, workdir,
+                                  source_clips=source_clips,
+                                  synthetic=synthetic, duration=duration)
     rank_blocks = None
     dialogue_clip = None
     stock_used, stock_attributions = False, []
