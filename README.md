@@ -18,7 +18,7 @@ private upload to YouTube -> Telegram asks you -> tap Publish -> YouTube public 
 
 Tips: review the first 2 weeks closely; YouTube demonetizes repetitive mass-produced channels, so keep varying stories.
 
-## Edit styles (marvel_beatsync / anime_ranking / positive_villain / bollywood_romance / hindi_meme_cartoon / taarak_mehta)
+## Edit styles (marvel_beatsync / anime_ranking / positive_villain / bollywood_romance / hindi_meme_cartoon / taarak_mehta / anime_fight_vs)
 
 `pipeline/make_edit.py` renders three short-form edit styles into the same
 approval flow (private YouTube draft -> Telegram -> Publish tap -> YouTube
@@ -36,6 +36,12 @@ public + Instagram Reel, plus Facebook Page video if configured):
   Hinglish lines only (`pipeline/taarak_mehta.py`,
   `pipeline/taarak_pool.json`); needs the `PIXABAY_API_KEY` secret.
   Topic override picks a scenario, e.g. `bapuji_don`, `jetha_dimag`.
+- `anime_fight_vs` — free original sorcerer-vs-ninja anime fight
+  (~45s, code-drawn rivals Kael vs Ren, powers VFX, 140 BPM
+  beat-locked impacts, synth music/SFX, "WHO WINS?" hook). No
+  copyrighted characters/assets and no paid AI video; optional
+  Pixabay stock arena plates when `PIXABAY_API_KEY` is set
+  (`pipeline/anime_fight.py`). Topic override names the arena.
 
 Run manually: Actions -> **edit-styles** -> Run workflow -> pick style/topic.
 It also runs daily 12:00 IST with a random style. Local test:

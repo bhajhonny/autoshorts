@@ -54,11 +54,15 @@ STYLE_QUERIES = {
     # Generic society footage only -- never show/cast names.
     "taarak_mehta": ["apartment building india", "neighbors talking",
                      "tea stall india", "residential street india"],
+    # Generic arena plates only -- never character/franchise names.
+    "anime_fight_vs": ["anime city night", "neon city night",
+                       "city explosion night", "storm clouds city"],
 }
 # Last-resort ladder shared by every style.
 GENERIC_QUERIES = ["city night", "people city", "city timelapse"]
 # Pixabay video_type filter per style (others search all types).
-STYLE_VIDEO_TYPE = {"anime_ranking": "animation"}
+STYLE_VIDEO_TYPE = {"anime_ranking": "animation",
+                    "anime_fight_vs": "animation"}
 
 
 def query_ladder(style, queries=None):
