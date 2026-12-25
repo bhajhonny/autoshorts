@@ -382,5 +382,30 @@
   "fb_done": false,
   "video_name": "out.mp4",
   "created": 1798122016
+ },
+ "CdWwoBSQirE": {
+  "title": "Thor x POWER | Marvel Edit",
+  "desc": "Thor beat-sync edit. Clips: Marvel official trailers/scenes, short segments for edit commentary. #marvel #mcu #edit #shorts\nStock footage: Pixabay (YouTube clips unavailable). Pixabay stock by ukesh012h (https://pixabay.com/videos/id-147560/); Pixabay stock by doktorkleinmusic (https://pixabay.com/videos/id-338612/); Pixabay stock by doktorkleinmusic (https://pixabay.com/videos/id-342214/)\n\n#shorts #story #animation",
+  "tags": [
+   "marvel",
+   "mcu",
+   "thor",
+   "edit",
+   "shorts"
+  ],
+  "url": "https://github.com/bhajhonny/autoshorts/releases/download/pending-CdWwoBSQirE/out.mp4",
+  "tag": "pending-CdWwoBSQirE",
+  "youtube_id": "CdWwoBSQirE",
+  "youtube_pending_retry": false,
+  "upload_error": "",
+  "retry": {
+   "attempts": 0,
+   "last_error": ""
+  },
+  "approved": false,
+  "ig_done": false,
+  "fb_done": false,
+  "video_name": "out.mp4",
+  "created": 1798208445
  }
 }
